@@ -198,7 +198,22 @@ The first command checks that the image has a signed provenance attestation from
 
 The repository check accepts an attestation from any workflow in this repository. To require the release workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish.yml` to the first command.
 
-Verifying a pinned tag or digest is stronger than verifying `latest`, because it proves the exact image you will run, for example `oci://ghcr.io/arrrgi/goldfinger@sha256:<digest>`. Run the image you verified: Docker reuses a `latest` image that is already on your machine without checking the registry, so run `docker pull ghcr.io/arrrgi/goldfinger:latest` before you verify, or verify and run the same digest.
+These commands check the image the tag points to at that moment. A tag can move before you run the image, so verifying `latest` does not tell you which image you will run. To be sure, resolve the tag to one digest, verify both attestations for that digest, and run that same digest:
+
+```bash
+digest=$(docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:latest --format '{{.Manifest.Digest}}')
+
+gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger
+
+gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger \
+  --predicate-type https://spdx.dev/Document/v2.3
+
+docker run --rm -p 8080:8080 "ghcr.io/arrrgi/goldfinger@$digest" \
+  --issuer-url https://oidc.example.com \
+  --issuer-admin-email admin@example.com
+```
+
+Start from a release tag such as `0.1.0` in place of `latest` if you want a specific version, and use the same digest as the image reference when you deploy.
 
 ## Licence
 
