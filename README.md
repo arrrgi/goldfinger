@@ -54,14 +54,14 @@ Goldfinger refuses to start, with exit code `2` and a message that names the fla
 
 Goldfinger serves plain HTTP on all interfaces. Put a TLS-terminating proxy or platform in front of it, as the examples below do. Tailscale compares the issuer exactly, so set `--issuer-url` to the same string your identity provider reports as its `issuer`, including any trailing slash.
 
-What it answers, for `GET` and `HEAD` only (anything else is `405`):
+What it answers. The three known paths accept `GET` and `HEAD` only, and return `405` for any other method. Every other path returns the `404` page.
 
 | Path | Response |
 | --- | --- |
-| `/.well-known/webfinger` | A JRD document for the configured domain, `404` for another domain, `400` when `resource` is not an `acct:` address. An optional `rel` filter is honoured, and any `rel` other than the issuer relation returns an empty `links` list. |
+| `/.well-known/webfinger` | A JRD document for the configured domain, `404` for another domain, `400` when `resource` is not an `acct:` address. An optional `rel` filter is honoured: the issuer link is included when you give no `rel` or when any `rel` you give is the issuer relation, and `links` is empty when you give only other `rel` values. |
 | `/healthz` | `200` with the body `ok`. |
 | `/robots.txt` | Disallows everything. Every response also carries `X-Robots-Tag: noindex, nofollow, noarchive`. |
-| Anything else | A small `404` page. |
+| Any other path | A small `404` page. |
 
 ## Try it locally
 
@@ -105,13 +105,19 @@ cp .env.example .env
 # edit .env: DOMAIN, ADMIN_EMAIL (an address at DOMAIN) and ACME_EMAIL
 
 mkdir -p secrets
-# Pocket ID reads this file as is, so there must be no trailing newline
-openssl rand -base64 32 | tr -d '\n' > secrets/pocket_id_encryption_key
+# Run this once. Pocket ID reads the file as is, so there must be no trailing
+# newline, and the file is only created if it does not exist yet.
+test -f secrets/pocket_id_encryption_key || \
+  openssl rand -base64 32 | tr -d '\n' > secrets/pocket_id_encryption_key
 
 docker compose up -d
 ```
 
-Never commit `.env` or the `secrets` directory. The example sets Pocket ID's `APP_URL`, a `TRUST_PROXY` range that matches the stack's fixed subnet, the encryption key through a Docker secret, and `ANALYTICS_DISABLED`. Goldfinger runs with a read-only filesystem, every capability dropped, `no-new-privileges` and a health check. The compose file passes `docker compose --env-file .env.example config`.
+Pocket ID encrypts its data with that key, so keep the key together with the `pocket-id-data` volume. Replacing the key without re-encrypting leaves the stored data unreadable. To change it, use Pocket ID's `encryption-key-rotate` command, as its documentation describes.
+
+**Create the Pocket ID administrator straight away.** Pocket ID lets the first visitor to its setup page become the administrator, and the stack is reachable from the internet as soon as DNS and the certificate are ready. Open `https://oidc.<domain>/setup` and register your passkey immediately. To close the gap, uncomment the two allowlist labels on the `pocket-id` service in `compose.yaml` and put your own address in them, then remove them once the administrator exists. The setup page stops working after the first account is created.
+
+The `.env` file and the `secrets` directory are ignored by Git, and must never be committed. The example sets Pocket ID's `APP_URL`, a `TRUST_PROXY` range that matches the stack's fixed subnet, the encryption key through a Docker secret, and `ANALYTICS_DISABLED`. Goldfinger runs with a read-only filesystem, every capability dropped, `no-new-privileges` and a health check. The compose file passes `docker compose --env-file .env.example config`.
 
 Set up Pocket ID itself with [its own documentation](https://pocket-id.org/docs/).
 
@@ -175,9 +181,11 @@ gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldf
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 
-The first command checks that the image was built from this repository by its release workflow. The second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
+The first command checks that the image has a signed provenance attestation from this repository's GitHub Actions. The second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
 
-Verifying a pinned tag or digest is stronger than verifying `latest`, because it proves the exact image you will run, for example `oci://ghcr.io/arrrgi/goldfinger@sha256:<digest>`.
+The repository check accepts an attestation from any workflow in this repository. To require the release workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish.yml` to the first command.
+
+Verifying a pinned tag or digest is stronger than verifying `latest`, because it proves the exact image you will run, for example `oci://ghcr.io/arrrgi/goldfinger@sha256:<digest>`. Run the image you verified: Docker reuses a `latest` image that is already on your machine without checking the registry, so run `docker pull ghcr.io/arrrgi/goldfinger:latest` before you verify, or verify and run the same digest.
 
 ## Licence
 

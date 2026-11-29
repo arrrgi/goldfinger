@@ -27,7 +27,8 @@ primary_region = "syd"
   internal_port = 8080
   force_https = true
   # Stop idle machines and start one on the next request. WebFinger lookups are
-  # rare, so a machine that sleeps costs nothing between them.
+  # rare, so the machine is stopped between them and is not billed for CPU or
+  # memory. Its root filesystem is still billed, at a small rate.
   auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0

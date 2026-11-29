@@ -70,6 +70,11 @@ services:
       - traefik.http.routers.pocket-id.entrypoints=websecure
       - traefik.http.routers.pocket-id.tls.certresolver=le
       - traefik.http.services.pocket-id.loadbalancer.server.port=1411
+      # Pocket ID lets the first visitor to /setup become its administrator.
+      # Until you have created that account, uncomment these two labels and
+      # replace the address with your own, then remove them again.
+      # - traefik.http.middlewares.operator-only.ipallowlist.sourcerange=203.0.113.10/32
+      # - traefik.http.routers.pocket-id.middlewares=operator-only
     networks:
       - edge
 
