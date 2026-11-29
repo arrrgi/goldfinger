@@ -1,0 +1,50 @@
+# Illustrative standalone Goldfinger app on Fly.io, tuned for a quick cold start.
+#
+# Goldfinger answers only WebFinger lookups, so it needs no database and no
+# volume. Use your own app name, issuer URL and admin email. The app must serve
+# the domain of ISSUER_ADMIN_EMAIL: add that domain with `fly certs add`.
+#
+# The image tag is `latest` so a first try needs no version lookup; pin a
+# version before relying on this (see the README).
+
+app = "goldfinger-example"
+# Sydney, the Fly region closest to Australia.
+primary_region = "syd"
+
+[build]
+  image = "ghcr.io/arrrgi/goldfinger:latest"
+
+[env]
+  # https only. The host must be the admin email's domain or a subdomain of it.
+  ISSUER_URL = "https://oidc.example.com"
+  # The address you enter on Tailscale's sign-up page. Its domain is the only
+  # domain Goldfinger answers.
+  ISSUER_ADMIN_EMAIL = "admin@example.com"
+  # Goldfinger's default port; it must equal internal_port below.
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Stop idle machines and start one on the next request. WebFinger lookups are
+  # rare, so a machine that sleeps costs nothing between them.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # Alternatives:
+  #   auto_stop_machines = "suspend" resumes faster, but is not guaranteed to
+  #   resume, discards its snapshot on every deploy, and can lose a few log
+  #   lines.
+  #   min_machines_running = 1 keeps one machine warm, at a small constant cost.
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

@@ -1,3 +1,184 @@
-# goldfinger
+![Goldfinger](assets/goldfinger-logo.svg)
 
-Small Go helper to provide a simple OIDC Webfinger endpoint
+# Goldfinger
+
+A small Go helper utility to provide a simple OIDC Webfinger endpoint. Self-host or PaaS, your choice.
+
+## The problem
+
+Tailscale can sign users in through your own OIDC identity provider, such as [Pocket ID](https://pocket-id.org). At sign-up you enter an administrator email address, and Tailscale asks [WebFinger](https://datatracker.ietf.org/doc/html/rfc7033) for the identity provider's issuer URL. It makes that request at the domain of the email address, at `https://<domain>/.well-known/webfinger`, and the issuer in the answer must exactly match the one in the provider's `/.well-known/openid-configuration` ([Tailscale's custom OIDC guide](https://tailscale.com/docs/integrations/identity/custom-oidc)).
+
+Most identity providers do not answer WebFinger. Adding the endpoint to your website is awkward when the domain already serves something else.
+
+## How Goldfinger solves it
+
+Goldfinger is a single static binary, shipped as a container image, that answers that one lookup and nothing else:
+
+```text
+GET /.well-known/webfinger?resource=acct:admin@example.com
+```
+
+It returns the issuer URL you configured for the one domain in your administrator email, and a plain `404` for any other domain. It has no database, no state and no outbound calls.
+
+## Do not run it on a domain that serves a website
+
+Goldfinger listens on the whole origin and is not a reverse proxy. If you put it on a domain apex that already serves a website, it takes over every request to that host.
+
+The pattern that works is one dedicated domain for OIDC:
+
+- Goldfinger answers WebFinger at the domain itself, for example `https://example.id`.
+- Your identity provider sits on a subdomain such as `https://oidc.example.id`, and that is the issuer URL.
+- Your Tailscale administrator email is an address at that domain, such as `admin@example.id`.
+
+That one domain can also be the identity provider for services on other domains that use custom OIDC.
+
+## Settings
+
+Every setting is a flag that defaults from an environment variable. A flag overrides the variable, and the variable overrides the default.
+
+| Flag | Environment variable | Default | Meaning |
+| --- | --- | --- | --- |
+| `--issuer-url` | `ISSUER_URL` | required | The issuer URL returned in the response, used exactly as given. It must use `https`, and have no credentials, query or fragment. |
+| `--issuer-admin-email` | `ISSUER_ADMIN_EMAIL` | required | The email address you enter at Tailscale sign-up. Its domain is the only domain Goldfinger answers. |
+| `--port` | `PORT` | `8080` | The TCP port to listen on. |
+| `--log-level` | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
+| `--log-format` | `LOG_FORMAT` | `json` | `json` or `text`. |
+
+Other flags: `--healthcheck` probes `/healthz` on `127.0.0.1` at the configured port and exits `0` when healthy, `--usage` prints a summary, and `-h` or `--help` prints the full help.
+
+Goldfinger refuses to start, with exit code `2` and a message that names the flag and its variable, when:
+
+- either required setting is missing,
+- the issuer URL does not use `https`, or has credentials, a query or a fragment,
+- the issuer host is not the email domain or a subdomain of it.
+
+Goldfinger serves plain HTTP on all interfaces. Put a TLS-terminating proxy or platform in front of it, as the examples below do. Tailscale compares the issuer exactly, so set `--issuer-url` to the same string your identity provider reports as its `issuer`, including any trailing slash.
+
+What it answers, for `GET` and `HEAD` only (anything else is `405`):
+
+| Path | Response |
+| --- | --- |
+| `/.well-known/webfinger` | A JRD document for the configured domain, `404` for another domain, `400` when `resource` is not an `acct:` address. An optional `rel` filter is honoured, and any `rel` other than the issuer relation returns an empty `links` list. |
+| `/healthz` | `200` with the body `ok`. |
+| `/robots.txt` | Disallows everything. Every response also carries `X-Robots-Tag: noindex, nofollow, noarchive`. |
+| Anything else | A small `404` page. |
+
+## Try it locally
+
+Run the image with flags, then check it with `curl`. Any `https` issuer URL and matching email domain work for a local test.
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.example.com \
+  --issuer-admin-email admin@example.com
+```
+
+```bash
+curl -i 'http://localhost:8080/.well-known/webfinger?resource=acct:admin@example.com'
+```
+
+```text
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Content-Type: application/jrd+json
+X-Robots-Tag: noindex, nofollow, noarchive
+
+{"subject":"acct:admin@example.com","links":[{"rel":"http://openid.net/specs/connect/1.0/issuer","href":"https://oidc.example.com"}]}
+```
+
+From a checkout with Go installed, `go run ./cmd/goldfinger --issuer-url https://oidc.example.com --issuer-admin-email admin@example.com` does the same. The same settings work as environment variables, for example `-e ISSUER_URL=... -e ISSUER_ADMIN_EMAIL=...` with `docker run`.
+
+A lookup for a different domain returns `404`, and one that is not an `acct:` address returns `400`.
+
+## Run it with Docker Compose
+
+[`examples/compose`](examples/compose) runs Traefik, Pocket ID and Goldfinger on one host. Traefik obtains certificates with the Let's Encrypt HTTP-01 challenge, redirects HTTP to HTTPS, and routes by host: the domain itself goes to Goldfinger, and `oidc.<domain>` goes to Pocket ID. It is an illustration, not a production deployment.
+
+You need:
+
+- a domain you dedicate to OIDC, with DNS records for both the domain and `oidc.<domain>` pointing at the host,
+- ports `80` and `443` open to the internet, because the HTTP-01 challenge needs them.
+
+```bash
+cd examples/compose
+cp .env.example .env
+# edit .env: DOMAIN, ADMIN_EMAIL (an address at DOMAIN) and ACME_EMAIL
+
+mkdir -p secrets
+# Pocket ID reads this file as is, so there must be no trailing newline
+openssl rand -base64 32 | tr -d '\n' > secrets/pocket_id_encryption_key
+
+docker compose up -d
+```
+
+Never commit `.env` or the `secrets` directory. The example sets Pocket ID's `APP_URL`, a `TRUST_PROXY` range that matches the stack's fixed subnet, the encryption key through a Docker secret, and `ANALYTICS_DISABLED`. Goldfinger runs with a read-only filesystem, every capability dropped, `no-new-privileges` and a health check. The compose file passes `docker compose --env-file .env.example config`.
+
+Set up Pocket ID itself with [its own documentation](https://pocket-id.org/docs/).
+
+## Run it on Fly.io
+
+[`examples/fly/fly.toml`](examples/fly/fly.toml) runs Goldfinger alone on Fly.io. It pulls the image from GHCR, sets the issuer and administrator email, forces HTTPS, and is tuned for a quick cold start. The machine stops when idle and starts on the next request, in the Sydney region, with the smallest size.
+
+```bash
+cd examples/fly
+# edit fly.toml: app, ISSUER_URL and ISSUER_ADMIN_EMAIL
+fly launch --no-deploy --copy-config
+fly certs add example.com   # the domain of ISSUER_ADMIN_EMAIL
+fly deploy
+```
+
+Point DNS for that domain at the app as `fly certs add` instructs. The comments in the file show the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy, and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
+
+## Run several instances on one host
+
+One Goldfinger answers one email domain. To serve several domains from one host, run one instance for each, on its own port, and let your reverse proxy route each domain's host name to its instance. Each instance's issuer must be on its own email domain.
+
+```bash
+docker run -d --name goldfinger-example-com -p 8081:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.example.com --issuer-admin-email admin@example.com
+
+docker run -d --name goldfinger-example-org -p 8082:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.example.org --issuer-admin-email admin@example.org
+```
+
+Port `8081` answers `example.com` and returns `404` for `example.org`, and port `8082` does the opposite.
+
+## Check your endpoint before signing up
+
+Before you enter the address at Tailscale, confirm the public endpoint answers:
+
+- Open the [WebFinger Lookup tool](https://webfinger.net/lookup) that Tailscale's guide links to, enter the administrator email address, and check that the result lists the issuer relation with your issuer URL.
+- Or open Tailscale's [Sign up with OIDC](https://login.tailscale.com/start/oidc) page, enter the address, and select **Get OIDC Issuer**. The issuer appears when the lookup works.
+
+If the lookup fails, run `curl -i 'https://<domain>/.well-known/webfinger?resource=acct:<email>'` and compare it with the response above.
+
+## Pin the image version
+
+The examples use the `latest` tag so a first try needs no version lookup. Pinning a version is best practice for anything beyond trying it out, because `latest` moves with every stable release. Images are published as:
+
+- `0.1.0`, an exact release, which never changes,
+- `0.1`, which follows patch releases of that minor version,
+- `latest`, the newest stable release.
+
+Tags have no `v` prefix. For the strictest pin, use the image digest, which you can read with `docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:0.1.0`. Pin the Traefik and Pocket ID images in the compose example the same way.
+
+The image is one multi-platform index for `linux/amd64` and `linux/arm64`, based on a distroless static image, and runs as a non-root user.
+
+## Verify the image
+
+Each release image carries a signed build provenance attestation and an SPDX software bill of materials (SBOM), both created by this repository's release workflow. You can verify them with the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+
+```bash
+gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger
+
+gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
+The first command checks that the image was built from this repository by its release workflow. The second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
+
+Verifying a pinned tag or digest is stronger than verifying `latest`, because it proves the exact image you will run, for example `oci://ghcr.io/arrrgi/goldfinger@sha256:<digest>`.
+
+## Licence
+
+Goldfinger is released under the MIT licence. See [LICENSE](LICENSE).
