@@ -18,11 +18,11 @@ Goldfinger is a single static binary, shipped as a container image, that answers
 GET /.well-known/webfinger?resource=acct:admin@example.com
 ```
 
-It returns the issuer URL you configured for the one domain in your administrator email, and a plain `404` for any other domain. It has no database, no state and no outbound calls.
+It returns the issuer URL you configured for the one domain in your administrator email, and a plain `404` for any other domain. That domain can be a registered domain such as `example.com` or a subdomain such as `id.example.com`. Goldfinger never looks at the request's `Host` header, so it works on whichever host the domain's traffic reaches. It has no database, no state and no outbound calls.
 
 ## Do not run it on a domain that serves a website
 
-Goldfinger listens on the whole origin and is not a reverse proxy. If you put it on a domain apex that already serves a website, it takes over every request to that host.
+Goldfinger listens on the whole origin and is not a reverse proxy. If you put it on a host that already serves a website, such as a domain apex, it takes over every request to that host.
 
 The pattern that works is one dedicated domain for OIDC:
 
@@ -32,6 +32,18 @@ The pattern that works is one dedicated domain for OIDC:
 
 That one domain can also be the identity provider for services on other domains that use custom OIDC.
 
+### Using a subdomain
+
+If your website already owns the apex, give Goldfinger a subdomain instead. Use an administrator email on that subdomain, and keep the issuer on or beneath it:
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.id.example.com \
+  --issuer-admin-email admin@id.example.com
+```
+
+A lookup for `acct:admin@id.example.com` returns `200` with the issuer. Lookups for `acct:admin@example.com` and `acct:admin@sub.id.example.com` return `404`, because Goldfinger answers only the exact domain of the administrator email. Tailscale looks for WebFinger at the domain of the sign-up email address, so the addresses you sign up with must be on that subdomain. Tailscale's guide does not say whether it accepts a subdomain as a tailnet domain, so run the endpoint check below before you rely on it.
+
 ## Settings
 
 Every setting is a flag that defaults from an environment variable. A flag overrides the variable, and the variable overrides the default.
@@ -39,7 +51,7 @@ Every setting is a flag that defaults from an environment variable. A flag overr
 | Flag | Environment variable | Default | Meaning |
 | --- | --- | --- | --- |
 | `--issuer-url` | `ISSUER_URL` | required | The issuer URL returned in the response, used exactly as given. It must use `https`, and have no credentials, query or fragment. |
-| `--issuer-admin-email` | `ISSUER_ADMIN_EMAIL` | required | The email address you enter at Tailscale sign-up. Its domain is the only domain Goldfinger answers. |
+| `--issuer-admin-email` | `ISSUER_ADMIN_EMAIL` | required | The email address you enter at Tailscale sign-up. Its domain, which can be a subdomain, is the only domain Goldfinger answers. |
 | `--port` | `PORT` | `8080` | The TCP port to listen on. |
 | `--log-level` | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `--log-format` | `LOG_FORMAT` | `json` | `json` or `text`. |
