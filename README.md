@@ -105,11 +105,24 @@ cp .env.example .env
 # edit .env: DOMAIN, ADMIN_EMAIL (an address at DOMAIN) and ACME_EMAIL
 
 mkdir -p secrets
-# Run this once. Pocket ID reads the file as is, so there must be no trailing
-# newline, and the file is only created if it does not exist yet.
-test -f secrets/pocket_id_encryption_key || \
-  openssl rand -base64 32 | tr -d '\n' > secrets/pocket_id_encryption_key
+# Run this once. Pocket ID needs a key of at least 16 bytes and reads the file
+# as is, so there must be no trailing newline. The key is built in a temporary
+# file and moved into place only once it is complete, and a key that is already
+# there is never replaced. A missing, empty or too short file is regenerated.
+key=secrets/pocket_id_encryption_key
+size=0; [ -f "$key" ] && size=$(wc -c < "$key")
+if [ "$size" -lt 16 ]; then
+  tmp=$(mktemp secrets/.key.XXXXXX) &&
+    openssl rand -base64 32 | tr -d '\n' > "$tmp" &&
+    [ "$(wc -c < "$tmp")" -ge 16 ] &&
+    mv "$tmp" "$key" ||
+    { rm -f "$tmp"; echo "key generation failed, run this block again" >&2; }
+fi
+```
 
+Check that `secrets/pocket_id_encryption_key` exists and the command above printed no error, then start the stack:
+
+```bash
 docker compose up -d
 ```
 
