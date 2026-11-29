@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-3-goldfinger-documentation-and-deployment",
   "spec_path": ".flow/tasks/gh-3-goldfinger-documentation-and-deployment.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Goldfinger documentation and deployment examples",
   "updated_at": "2026-11-29T12:28:44.430835Z"
 }
