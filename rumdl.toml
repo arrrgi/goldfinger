@@ -68,11 +68,12 @@ respect-gitignore = true
 # [MD007]
 # indent = 4  # Unordered list indentation
 
-# [MD013]
-# line-length = 100  # Line length
-# code-blocks = false  # Exclude code blocks from line length check
-# tables = false  # Exclude tables from line length check
-# headings = true  # Include headings in line length check
+# Prose is not hard-wrapped, so a paragraph may run past the limit, and a code
+# block keeps each command on one line so it can be copied. Headings still
+# follow the default 80-character limit.
+[MD013]
+paragraphs = false
+code-blocks = false
 
 # [MD044]
 # names = ["rumdl", "Markdown", "GitHub"]  # Proper names that should be capitalized correctly
