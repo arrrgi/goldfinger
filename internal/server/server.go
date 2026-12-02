@@ -1,5 +1,5 @@
 // Package server holds Goldfinger's HTTP handlers: the WebFinger lookup, the
-// health endpoint, robots.txt and the embedded 404 page.
+// health endpoint, robots.txt, the favicon response and the embedded 404 page.
 package server
 
 import (
@@ -20,7 +20,7 @@ const (
 	allowedMethod = "GET, HEAD"
 )
 
-//go:embed notfound.html
+//go:embed 404.html
 var notFoundPage []byte
 
 type link struct {
@@ -68,6 +68,8 @@ func (h *handler) route(w http.ResponseWriter, r *http.Request) {
 		serve = healthz
 	case "/robots.txt":
 		serve = robots
+	case "/favicon.ico":
+		serve = favicon
 	default:
 		notFound(w, r)
 		return
@@ -114,6 +116,13 @@ func healthz(w http.ResponseWriter, _ *http.Request) {
 func robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(robotsBody))
+}
+
+// favicon answers the icon request a browser sends unprompted when a person
+// opens a Goldfinger URL. Goldfinger has no icon, and 204 says so without
+// sending the 404 page or logging a failed lookup for every tab load.
+func favicon(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func notFound(w http.ResponseWriter, _ *http.Request) {
