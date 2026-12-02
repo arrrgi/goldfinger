@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -76,6 +77,11 @@ func TestWebFingerStatuses(t *testing.T) {
 		{"healthz", "GET", "/healthz", 200},
 		{"healthz POST", "POST", "/healthz", 405},
 		{"robots", "GET", "/robots.txt", 200},
+		{"favicon", "GET", "/favicon.ico", 204},
+		{"favicon HEAD", "HEAD", "/favicon.ico", 204},
+		{"favicon POST", "POST", "/favicon.ico", 405},
+		{"other icon path", "GET", "/favicon.png", 404},
+		{"below the favicon path", "GET", "/favicon.ico/x", 404},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -157,6 +163,35 @@ func TestRobotsPolicy(t *testing.T) {
 	}
 }
 
+func TestFaviconHasNoContent(t *testing.T) {
+	h, logs := newHandler(t, slog.LevelInfo)
+	for _, method := range []string{"GET", "HEAD"} {
+		t.Run(method, func(t *testing.T) {
+			rec := do(h, method, "/favicon.ico")
+			if rec.Code != http.StatusNoContent {
+				t.Fatalf("%s /favicon.ico = %d, want 204", method, rec.Code)
+			}
+			if rec.Body.Len() != 0 {
+				t.Errorf("body = %q, want empty", rec.Body)
+			}
+			if got := rec.Header().Get("Content-Type"); got != "" {
+				t.Errorf("Content-Type = %q, want none", got)
+			}
+		})
+	}
+	if !strings.Contains(logs.String(), `"path":"/favicon.ico"`) || !strings.Contains(logs.String(), `"status":204`) {
+		t.Errorf("favicon request was not logged with its 204: %s", logs)
+	}
+}
+
+func TestFaviconWrongMethodAllowsGetAndHead(t *testing.T) {
+	h, _ := newHandler(t, slog.LevelInfo)
+	rec := do(h, "POST", "/favicon.ico")
+	if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
+		t.Errorf("POST /favicon.ico = %d, Allow %q; want 405, %q", rec.Code, rec.Header().Get("Allow"), "GET, HEAD")
+	}
+}
+
 func TestNotFoundPage(t *testing.T) {
 	h, _ := newHandler(t, slog.LevelInfo)
 	rec := do(h, "GET", "/missing")
@@ -168,6 +203,18 @@ func TestNotFoundPage(t *testing.T) {
 	}
 	if rec.Body.Len() == 0 {
 		t.Error("404 page is empty")
+	}
+}
+
+// The page is compiled in from 404.html, named for the status it answers with.
+func TestNotFoundPageComesFrom404HTML(t *testing.T) {
+	h, _ := newHandler(t, slog.LevelInfo)
+	want, err := os.ReadFile("404.html")
+	if err != nil {
+		t.Fatalf("the embedded page must live in 404.html: %v", err)
+	}
+	if got := do(h, "GET", "/missing").Body.Bytes(); !bytes.Equal(got, want) {
+		t.Errorf("served 404 page differs from 404.html: %d bytes, want %d", len(got), len(want))
 	}
 }
 
@@ -215,7 +262,7 @@ func TestEveryResponseCarriesRobotsTag(t *testing.T) {
 	h, _ := newHandler(t, slog.LevelInfo)
 	for _, target := range []string{
 		lookup("acct:admin@example.id"), lookup("acct:admin@other.id"), "/.well-known/webfinger",
-		"/healthz", "/robots.txt", "/missing",
+		"/healthz", "/robots.txt", "/favicon.ico", "/missing",
 	} {
 		if got := do(h, "GET", target).Header().Get("X-Robots-Tag"); got != "noindex, nofollow, noarchive" {
 			t.Errorf("GET %s: X-Robots-Tag = %q", target, got)
