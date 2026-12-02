@@ -17,6 +17,12 @@ zizmor = "1.33.1"
 [env]
 HK_MISE = 1
 
+# mise runs this after every `mise install`, including the one mise-action runs
+# in CI, so a fresh clone gets the git hooks with no separate setup step.
+# hk exits non-zero outside a git work tree, so the hook skips there.
+[hooks]
+postinstall = "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then mise run setup; fi"
+
 [settings]
 idiomatic_version_file_enable_tools = ["go"]
 
@@ -44,7 +50,7 @@ description = "Run every lint check over the whole repository"
 run = "hk check --all"
 
 [tasks.setup]
-description = "Register the git hooks (run once after mise install)"
+description = "Register the git hooks (runs after every mise install, and by hand to repeat it)"
 run = "hk install --mise"
 
 [tasks.pre-commit]
