@@ -68,7 +68,11 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      # ko prints the pushed image reference, with its digest, on stdout.
+      # ko prints the pushed image reference, with its digest, on stdout. The
+      # platforms and the base image come from .ko.yaml; ko reads no config for
+      # the flags below, so they stay here. ko also creates the SBOM here, as
+      # part of the build, so it describes exactly the digest that is pushed,
+      # and the attestation steps after this one publish it.
       - name: Build and push the multi-platform image
         id: build
         env:
@@ -77,7 +81,6 @@ jobs:
           set -eu
           ref="$(ko build ./cmd/goldfinger \
             --bare \
-            --platform=linux/amd64,linux/arm64 \
             --tags "$TAGS" \
             --sbom=spdx \
             --sbom-dir=sbom)"

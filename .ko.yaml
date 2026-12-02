@@ -2,6 +2,11 @@
 # image, pinned by digest so a build never silently changes underneath a release.
 defaultBaseImage: gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
+# The platforms every build targets, used whenever ko is given no --platform flag.
+defaultPlatforms:
+  - linux/amd64
+  - linux/arm64
+
 builds:
   - id: goldfinger
     main: ./cmd/goldfinger
