@@ -208,6 +208,8 @@ gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldf
 
 The first command checks that the image has a signed provenance attestation from this repository's GitHub Actions. The second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
 
+`ko` writes the SBOM during the image build, so it names the exact image digest that is published. It records the base image the image is built on and the Go module, and it does not list the base image's operating system packages. Separately, CI scans the built image with [Trivy](https://trivy.dev) before a release, and a vulnerability that has a fix and a high or critical rating stops the release.
+
 The repository check accepts an attestation from any workflow in this repository. To require the release workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish.yml` to the first command.
 
 These commands check the image the tag points to at that moment. A tag can move before you run the image, so verifying `latest` does not tell you which image you will run. To be sure, resolve the tag to one digest, verify both attestations for that digest, and run that same digest:

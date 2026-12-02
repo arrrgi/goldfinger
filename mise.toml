@@ -57,6 +57,12 @@ run = "hk install --mise"
 description = "Run the pre-commit hook steps"
 run = "hk run pre-commit"
 
+[tasks.image]
+description = "Build the release image for linux/amd64 without pushing it, as image.tar, the file the CI image scan reads"
+# ko needs a repository name even when it pushes nothing; .invalid never resolves.
+env = { KO_DOCKER_REPO = "scan.invalid/goldfinger" }
+run = "ko build ./cmd/goldfinger --bare --push=false --platform linux/amd64 --sbom=none --tarball image.tar"
+
 [tasks.vuln]
 description = "Fail when the code reaches a known vulnerability"
 run = "govulncheck ./..."
