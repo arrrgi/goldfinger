@@ -1,7 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+  "extends": ["config:best-practices"],
   "semanticCommits": "enabled",
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "packageRules": [
+    {
+      "description": "Propose only Go module versions that support the Go version go.mod declares",
+      "matchManagers": ["gomod"],
+      "constraintsFiltering": "strict"
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
