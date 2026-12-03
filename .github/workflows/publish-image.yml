@@ -47,7 +47,7 @@ jobs:
         run: |
           set -eu
           if [ "$RELEASE_SHA" != "$RUN_SHA" ]; then
-            echo "::error::The release is at $RELEASE_SHA but this run started at $RUN_SHA, so its provenance would name the wrong commit. Re-run the release workflow run that started at $RELEASE_SHA."
+            echo "::error::The release is at $RELEASE_SHA but this run started at $RUN_SHA, so its provenance would name the wrong commit and nothing was published. Re-run the release workflow run that started at $RELEASE_SHA. If that run no longer creates this release, because it already exists, the image needs a manual build."
             exit 1
           fi
 

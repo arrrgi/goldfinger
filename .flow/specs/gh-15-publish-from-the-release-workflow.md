@@ -37,6 +37,7 @@ release-please authenticates as the GitHub App. The release workflow creates a s
 - For an attestation made inside a called workflow, the signer identity is the called workflow's path, so the README's `--signer-workflow` path for the publish workflow still matches; the ref in the identity becomes `main` where it was the tag. [inferred]
 - The called workflow lives at `publish-image.yml`, not `publish.yml`. A version tag hand-pushed on a commit from before this change runs that commit's own `publish.yml` with its tag trigger, and only disabling that path in repository settings stops it, which needs the path to be free of the live publisher. The `0.1.0` image was signed by `publish.yml`. [paraphrase]
 - The attestations record the commit the run started on. A hand-started run after a later push to `main` starts on a different commit from the release, so publish stops there and a rare queue race that replaces the release run's commit also stops it. [paraphrase]
+- release-please creates the release before it comments on the pull request and updates labels. If one of those later requests fails, the action stops before it writes its outputs, the publish job is skipped, and a retry finds the release already existing and reports no new one. That image needs a manual build; a durable recovery signal for releases created by the automation is not part of this change. A failure after the outputs are written is covered, because publish ignores the release job's own failure. [inferred]
 
 ## Acceptance Criteria
 
