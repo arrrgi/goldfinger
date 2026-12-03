@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-15-publish-from-the-release-workflow",
   "spec_path": ".flow/tasks/gh-15-publish-from-the-release-workflow.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Publish from the release workflow",
   "updated_at": "2026-12-03T05:52:34.766851Z"
 }
