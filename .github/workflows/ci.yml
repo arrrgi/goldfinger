@@ -187,7 +187,7 @@ jobs:
           IMAGE_PLATFORM: ${{ matrix.platform }}
         run: ko build ./cmd/goldfinger --bare --push=false --platform "$IMAGE_PLATFORM" --sbom=none --tarball image.tar
 
-      # Scans the distroless base's OS packages and the Go version and modules
+      # Scans the Chainguard base's OS packages and the Go version and modules
       # recorded in the binary. Every HIGH or CRITICAL finding fails the job,
       # whether or not a fix exists, and so, through publish.yml, the release
       # before anything is pushed. To accept a finding that has no fix yet, add

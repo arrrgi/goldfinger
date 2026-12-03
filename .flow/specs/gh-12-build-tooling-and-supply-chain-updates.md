@@ -44,6 +44,8 @@ Four files carry the work: `mise.toml` (tool pins and tasks), `.ko.yaml` (image 
 
 Trivy (R5) and the SBOM location (R6) touch the same publish step, so they share this spec. Adopting Trivy would give a second SBOM source, which is why R6 is decided with R5 in view. The hooks (R1) sit here because they are build-tool configuration in `mise.toml`, like the pinned tools. The other two specs from this batch (server 404 page, docs) do not depend on this one.
 
+Decided after the first build, by the person who asked for this work: the project ships one image-level SBOM and no separate application SBOM, because the shipped binary imports no third-party module (the only `go.mod` dependency is test-only, so an SBOM built from `go.mod` would list a module that does not ship). `ko` stays the source of that SBOM. The base image moves from Google's distroless static to Chainguard's static image, pinned by digest, which is also `ko`'s own default; Chainguard publishes signed SPDX, SLSA provenance and apko attestations for that pinned base digest (checked against its registry), so the OS-package list lives there. This SBOM records the base image and `.ko.yaml` pins its digest. Known `ko` quirk: in the index SBOM the base package's `name` carries a synthetic digest that does not exist in the registry, and only `versionInfo` holds the pinned digest; the per-platform SBOMs name the real platform manifest.
+
 ## Parked unknowns
 
 - Whether `mise install` can register hooks only inside a git work tree without a custom guard, which the worker settles by running it in a fresh clone and in CI.
