@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-23-single-image-scan-check",
   "spec_path": ".flow/tasks/gh-23-single-image-scan-check.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Single image scan check",
   "updated_at": "2026-12-03T07:06:52.133647Z"
 }
