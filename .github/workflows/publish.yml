@@ -1,8 +1,12 @@
 name: Publish
 
 # Starts when release-please pushes a release tag. The checks run first, on the
-# tagged commit, and the image is built only if they pass. A failed run is
-# re-run from the Actions page on the same tag.
+# tagged commit. The image is then built once and pushed under a candidate tag
+# only (sha-<commit>), attested, and scanned by Trivy for each platform, and only
+# when every scan passes does the last job move the release tags onto that same
+# digest. So nothing is built twice, and a vulnerable image never gets a release
+# tag. A failed run is re-run from the Actions page on the same tag. A failed
+# scan leaves the candidate tag and its attestations in GHCR, and no release tag.
 
 on:
   push:
@@ -25,8 +29,8 @@ jobs:
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  publish:
-    name: Publish image
+  build:
+    name: Build image
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -37,6 +41,9 @@ jobs:
       attestations: write # store the attestations
     env:
       IMAGE: ghcr.io/${{ github.repository }}
+    outputs:
+      ref: ${{ steps.build.outputs.ref }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,35 +64,24 @@ jobs:
         with:
           version: v0.19.1
 
-      # From the git tag vX.Y.Z, and with no image name, the action emits the bare
-      # tags X.Y.Z and X.Y, plus latest for a stable release (its default).
-      - name: Compute the image tags from the release tag
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          sep-tags: ","
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-
-      # ko prints the pushed image reference, with its digest, on stdout. The
-      # platforms and the base image come from .ko.yaml; ko reads no config for
-      # the flags below, so they stay here. ko also creates the SBOM here, as
-      # part of the build, so it describes exactly the digest that is pushed,
-      # and the attestation steps after this one publish it.
-      - name: Build and push the multi-platform image
+      # ko prints the pushed image reference on stdout. The platforms and the
+      # base image come from .ko.yaml; ko reads no config for the flags below, so
+      # they stay here. The only tag pushed here is the candidate tag: the release
+      # tags are applied by the last job, after the scan. ko also creates the SBOM
+      # here, as part of the build, so it describes exactly the digest that is
+      # pushed, and the attestation steps after this one publish it.
+      - name: Build and push the multi-platform image under a candidate tag
         id: build
-        env:
-          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           set -eu
           ref="$(ko build ./cmd/goldfinger \
             --bare \
-            --tags "$TAGS" \
+            --tags "sha-${GITHUB_SHA::7}" \
             --sbom=spdx \
             --sbom-dir=sbom)"
-          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
-          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+          digest="${ref##*@}"
+          echo "ref=${IMAGE}@${digest}" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Attest the build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -113,3 +109,96 @@ jobs:
           set -eu
           gh attestation verify "oci://${IMAGE_REF}" --repo "$REPOSITORY"
           gh attestation verify "oci://${IMAGE_REF}" --repo "$REPOSITORY" --predicate-type https://spdx.dev/Document/v2.3
+
+  # Scans the Chainguard base's OS packages and the Go version and modules
+  # recorded in the binary, in the exact image that was pushed, once for each
+  # platform. This job holds no write permission and no signing identity, so
+  # the scanner never runs where it could push or attest. Every HIGH or CRITICAL
+  # finding fails the job, whether or not a fix exists, and so stops the release
+  # tags. To accept a finding that has no fix yet, add its ID to a .trivyignore
+  # file in the repository root, which Trivy reads by default. When Trivy cannot
+  # download its vulnerability database it exits non-zero too, so the job fails
+  # closed; re-run it from the Actions page.
+  scan:
+    name: Image scan (${{ matrix.platform }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read # pull the image from GHCR
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms in .ko.yaml. Keep them equal.
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The action is pinned to the commit of an immutable release, and cache is
+      # off so no cache restores into a release run. Renovate updates both the
+      # action and the Trivy version below, which it reads from this input.
+      - name: Scan the image for high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_PLATFORM: ${{ matrix.platform }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        with:
+          version: v0.76.2
+          image-ref: ${{ needs.build.outputs.ref }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          cache: false
+
+  # Moves the release tags onto the digest the scan passed. It re-tags the
+  # manifest that is already in GHCR, so the digest, and with it the attestations
+  # and the SBOM, stay exactly as they were.
+  tag:
+    name: Tag release
+    needs: [build, scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # add the release tags in GHCR
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      # From the git tag vX.Y.Z, and with no image name, the action emits the bare
+      # tags X.Y.Z and X.Y, plus latest for a stable release (its default).
+      - name: Compute the image tags from the release tag
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          sep-tags: ","
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+
+      - name: Move the release tags onto the scanned digest
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          IMAGE_REF: ${{ needs.build.outputs.ref }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -eu
+          set --
+          for tag in $(printf '%s' "$TAGS" | tr ',' ' '); do
+            set -- "$@" --tag "${IMAGE}:${tag}"
+          done
+          docker buildx imagetools create "$@" "$IMAGE_REF"
+          # Every release tag must now resolve to the scanned digest.
+          for tag in $(printf '%s' "$TAGS" | tr ',' ' '); do
+            got="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{.Manifest.Digest}}')"
+            test "$got" = "$DIGEST" || { echo "::error::${IMAGE}:${tag} is ${got}, not ${DIGEST}"; exit 1; }
+          done
