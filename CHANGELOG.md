@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/arrrgi/goldfinger/compare/v0.1.0...v0.2.0) (2026-12-03)
+
+
+### Features
+
+* **server:** answer favicon.ico with 204, rename 404 page ([#17](https://github.com/arrrgi/goldfinger/issues/17)) ([e82c08d](https://github.com/arrrgi/goldfinger/commit/e82c08d026d1ba53cba866ce6f9c148a11190ee5))
+
 ## 0.1.0 (2026-11-28)
 
 
