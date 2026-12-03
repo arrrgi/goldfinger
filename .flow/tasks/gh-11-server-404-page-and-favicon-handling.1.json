@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-11-server-404-page-and-favicon-handling",
   "spec_path": ".flow/tasks/gh-11-server-404-page-and-favicon-handling.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Server 404 page and favicon handling",
   "updated_at": "2026-12-02T23:38:33.276745Z"
 }
