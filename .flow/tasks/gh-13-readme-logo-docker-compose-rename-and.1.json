@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-13-readme-logo-docker-compose-rename-and",
   "spec_path": ".flow/tasks/gh-13-readme-logo-docker-compose-rename-and.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement README logo, docker-compose rename and domain clarity",
   "updated_at": "2026-12-03T00:02:52.048046Z"
 }
