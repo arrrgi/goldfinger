@@ -1,12 +1,15 @@
 name: Release
 
 # Opens and updates the release pull request, and creates the tag and the GitHub
-# release when that pull request is merged. The image is built by publish.yml,
-# which the new tag starts.
+# release when that pull request is merged. The image is published by a job of
+# this workflow, run only when release-please created a release in this run, so
+# a tag pushed by hand starts nothing. Start the workflow by hand to release a
+# merged release pull request that was never tagged.
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -19,13 +22,49 @@ jobs:
     name: Release PR
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
-      # RELEASE_PLEASE_TOKEN is a fine-grained personal access token limited to
-      # this repository (contents, issues and pull requests: write). The built-in token
-      # cannot be used: pull requests and tags it creates start no workflows, so
-      # the release pull request would never get its required checks and the
-      # tag would never start publish.yml. Renew the token before it expires.
+      # A private GitHub App that exists only for release automation, installed on
+      # this repository with contents, issues and pull requests write access. The
+      # token lives for this job. Commits made as the App are signed by GitHub,
+      # which the signed-commit rule on main needs, and the pull requests and tags
+      # it creates start workflows, so the release pull request gets its checks.
+      # The built-in token and a personal access token do neither.
+      - name: Create the release automation App token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.RELEASE_AUTOMATION_CLIENTID }}
+          private-key: ${{ secrets.RELEASE_AUTOMATION_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
       - name: Open or update the release pull request, and tag a merged release
+        id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
+
+  # The caller grants the permissions publish-image.yml needs; a called workflow
+  # can keep or reduce them, never raise them. release-please creates the release
+  # before it updates pull requests, so the condition ignores a later failure in
+  # the release job: a created release is still published. The publisher lives
+  # in publish-image.yml so the old publish.yml path, which commits from before
+  # this change still carry with a tag trigger, can be disabled in repo settings.
+  publish:
+    name: Publish
+    needs: release-please
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # sign the attestations
+      attestations: write # store the attestations
+    uses: $/.github/workflows/publish-image.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+      sha: ${{ needs.release-please.outputs.sha }}
