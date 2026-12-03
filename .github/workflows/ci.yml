@@ -142,11 +142,11 @@ jobs:
   # that has no fix yet, add its ID to a .trivyignore file in the repository
   # root, which Trivy reads by default. When Trivy cannot download its
   # vulnerability database it exits non-zero too, so the job fails closed.
-  # Every platform reports under the one name below, with no platform in it, so
-  # the branch policy requires a single name that survives adding or removing a
-  # platform.
+  # GitHub adds the matrix values to a matrix job's name whatever the name says,
+  # so these checks are named per platform; the branch policy requires the
+  # image-scan job below instead.
   image:
-    name: Image scan
+    name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -194,3 +194,24 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           cache: false
+
+  # The one name to require on main, so adding or removing a platform above never
+  # changes the branch policy. It runs whatever the platform scans did: GitHub
+  # counts a skipped required check as passing, so a skipped scan job must not
+  # skip this one. It is not a matrix job, so its name stays exactly as written.
+  # It holds no credentials and does no work beyond the check.
+  image-scan:
+    name: Image scan
+    needs: image
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless the scan passed on every platform
+        env:
+          RESULT: ${{ needs.image.result }}
+        run: |
+          set -eu
+          echo "Platform scans: $RESULT"
+          [ "$RESULT" = "success" ]
