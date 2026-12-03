@@ -151,6 +151,11 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      # ko needs a repository name even when it pushes nothing. Setting it here
+      # also makes setup-ko skip its registry login, so this job holds no
+      # registry credentials.
+      KO_DOCKER_REPO: ghcr.io/${{ github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -162,15 +167,25 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install the pinned tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - name: Install Go for the ko build
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # this job is part of the release path, so it never restores a cache
+
+      # Keep this version equal to the ko pin in mise.toml and to publish.yml.
+      - name: Install ko
+        uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
+        with:
+          version: v0.19.1
 
       # ko builds are reproducible, so this file holds the same image for this
-      # platform that publish.yml later pushes for the same commit.
+      # platform that publish.yml later pushes for the same commit. A tarball
+      # holds one platform, which is why this job runs once for each.
       - name: Build the release image to a tarball without pushing it
         env:
           IMAGE_PLATFORM: ${{ matrix.platform }}
-        run: mise run image
+        run: ko build ./cmd/goldfinger --bare --push=false --platform "$IMAGE_PLATFORM" --sbom=none --tarball image.tar
 
       # Scans the distroless base's OS packages and the Go version and modules
       # recorded in the binary. Every HIGH or CRITICAL finding fails the job,
