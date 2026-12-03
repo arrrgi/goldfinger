@@ -49,11 +49,13 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
 
   # The caller grants the permissions publish.yml needs; a called workflow can
-  # keep or reduce them, never raise them.
+  # keep or reduce them, never raise them. release-please creates the release
+  # before it updates pull requests, so the condition ignores a later failure in
+  # the release job: a created release is still published.
   publish:
     name: Publish
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}
     permissions:
       contents: read
       packages: write # push to GHCR
