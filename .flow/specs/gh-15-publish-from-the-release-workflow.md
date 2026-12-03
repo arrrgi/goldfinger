@@ -35,6 +35,8 @@ release-please authenticates as the GitHub App. The release workflow creates a s
 - The DCO check ignores commits by bots by default, so the App's commits need no sign-off, and the `signoff` setting in release-please's config can stay. [inferred]
 - The default token permissions stay empty at the top of the release workflow; the user's note asked to remove that block, but the example workflow they gave keeps it, and the publish job names its own permissions either way. [inferred]
 - For an attestation made inside a called workflow, the signer identity is the called workflow's path, so the README's `--signer-workflow` path for the publish workflow still matches; the ref in the identity becomes `main` where it was the tag. [inferred]
+- The called workflow lives at `publish-image.yml`, not `publish.yml`. A version tag hand-pushed on a commit from before this change runs that commit's own `publish.yml` with its tag trigger, and only disabling that path in repository settings stops it, which needs the path to be free of the live publisher. The `0.1.0` image was signed by `publish.yml`. [paraphrase]
+- The attestations record the commit the run started on. A hand-started run after a later push to `main` starts on a different commit from the release, so publish stops there and a rare queue race that replaces the release run's commit also stops it. [paraphrase]
 
 ## Acceptance Criteria
 
@@ -51,6 +53,9 @@ release-please authenticates as the GitHub App. The release workflow creates a s
 - **R11:** The release workflow's default token permissions stay empty. The release-please job asks for none, and the publish job and the workflow it calls each hold exactly what the image push and the attestations need: read contents, write packages, write attestations and the identity token. Errors: a missing permission fails the attestation step and is never skipped. [inferred]
 - **R12:** The README no longer says the image scan runs again before every release or that a release pushes nothing until it passes. The verification commands still match what the release publishes. (No error surface beyond R4.) [inferred]
 - **R13:** The CI workflow is no longer callable by other workflows, and the comments and the Codecov secret input that existed only for that reuse go with it. (No error surface.) [inferred]
+- **R14:** Only the newest release moves the minor version tag and `latest`; re-running an older release's publish pushes that release's own version tag and leaves the shared tags where they are. Errors: none beyond R5. [paraphrase]
+- **R15:** Publish builds the commit release-please tagged and stops with a message naming both commits when that is not the commit the run started on, so the signed provenance never names a different commit from the one built. Errors: a mismatch fails the publish job before anything is pushed. [paraphrase]
+- **R16:** The called workflow's path is not the path of the workflow that older commits carry with a tag trigger, and the owner disables the old path in repository settings before the change merges. Errors: a version tag hand-pushed on a pre-change commit starts no publish once the old path is disabled. [paraphrase]
 
 ## Boundaries
 

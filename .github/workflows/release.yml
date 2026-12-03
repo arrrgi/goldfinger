@@ -25,6 +25,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       # A private GitHub App that exists only for release automation, installed on
       # this repository with contents, issues and pull requests write access. The
@@ -48,10 +49,12 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
-  # The caller grants the permissions publish.yml needs; a called workflow can
-  # keep or reduce them, never raise them. release-please creates the release
+  # The caller grants the permissions publish-image.yml needs; a called workflow
+  # can keep or reduce them, never raise them. release-please creates the release
   # before it updates pull requests, so the condition ignores a later failure in
-  # the release job: a created release is still published.
+  # the release job: a created release is still published. The publisher lives
+  # in publish-image.yml so the old publish.yml path, which commits from before
+  # this change still carry with a tag trigger, can be disabled in repo settings.
   publish:
     name: Publish
     needs: release-please
@@ -61,6 +64,7 @@ jobs:
       packages: write # push to GHCR
       id-token: write # sign the attestations
       attestations: write # store the attestations
-    uses: $/.github/workflows/publish.yml
+    uses: $/.github/workflows/publish-image.yml
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
+      sha: ${{ needs.release-please.outputs.sha }}

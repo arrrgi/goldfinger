@@ -223,7 +223,7 @@ The first command checks that the image has a signed provenance attestation from
 
 `ko` writes the SBOM during the image build, so it names the exact image index digest that is published. The attested SBOM lists that index, the base image it is built on and the digest of each platform image. It does not list the Go modules or the base image's operating system packages. `.ko.yaml` pins the base image by digest, and Chainguard publishes a signed SPDX SBOM attestation for that digest, which you can fetch with `cosign` to see those packages. Separately, CI builds the image and scans each platform with [Trivy](https://trivy.dev) on every pull request, and a vulnerability rated high or critical fails that check, so it has to pass before the change that builds the release can merge.
 
-The repository check accepts an attestation from any workflow in this repository. To require the publish workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish.yml` to the first command.
+The repository check accepts an attestation from any workflow in this repository. To require the publish workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish-image.yml` to the first command. The `0.1.0` image was signed by the workflow's earlier name, `publish.yml`, so use that path when you verify it.
 
 These commands check the image the tag points to at that moment. A tag can move before you run the image, so verifying `latest` does not tell you which image you will run. To be sure, resolve the tag to one digest, verify both attestations for that digest, and run that same digest:
 

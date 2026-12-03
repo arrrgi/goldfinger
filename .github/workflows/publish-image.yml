@@ -13,6 +13,10 @@ on:
         description: The release tag release-please created, such as v0.2.0
         required: true
         type: string
+      sha:
+        description: The commit release-please tagged
+        required: true
+        type: string
 
 permissions: {}
 
@@ -33,11 +37,26 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
+      # The attestations name the commit this run started on, so the image must be
+      # built from that same commit. They differ when a hand-started run follows a
+      # later push to main; stopping is better than provenance for the wrong commit.
+      - name: Require the release commit to be this run's commit
+        env:
+          RELEASE_SHA: ${{ inputs.sha }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          if [ "$RELEASE_SHA" != "$RUN_SHA" ]; then
+            echo "::error::The release is at $RELEASE_SHA but this run started at $RUN_SHA, so its provenance would name the wrong commit. Re-run the release workflow run that started at $RELEASE_SHA."
+            exit 1
+          fi
+
       - name: Check out the tagged commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Fully qualified: a bare name resolves to a branch of the same name first.
-          ref: refs/tags/${{ inputs.tag }}
+          # The commit, not the tag name: a bare name resolves to a branch of the
+          # same name first, and a tag can be moved between attempts.
+          ref: ${{ inputs.sha }}
           persist-credentials: false
 
       - name: Install Go for the ko build
@@ -54,6 +73,24 @@ jobs:
         with:
           version: v0.19.1
 
+      # Only the newest release moves the shared tags, so re-running an older
+      # release's publish still pushes its own version and never rolls back the
+      # minor tag or latest. GitHub's latest release is the newest stable one.
+      - name: Check whether this is the newest release
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          newest="$(gh release view --repo "$REPOSITORY" --json tagName --jq .tagName)"
+          if [ "$newest" = "$TAG" ]; then
+            echo "moving=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "moving=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # This run's ref is main, not the tag, so the version comes from the input.
       # From vX.Y.Z, and with no image name, the action emits the bare tags X.Y.Z
       # and X.Y, plus latest for a stable release (its default). A value that is
@@ -63,9 +100,11 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           sep-tags: ","
+          flavor: |
+            latest=${{ steps.newest.outputs.moving == 'true' && 'auto' || 'false' }}
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.tag }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},enable=${{ steps.newest.outputs.moving }}
 
       # ko prints the pushed image reference, with its digest, on stdout.
       - name: Build and push the multi-platform image
