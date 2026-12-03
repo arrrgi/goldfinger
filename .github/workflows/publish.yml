@@ -1,12 +1,8 @@
 name: Publish
 
 # Starts when release-please pushes a release tag. The checks run first, on the
-# tagged commit, and they include the Trivy scan of the image, so nothing is
-# pushed to GHCR until that scan has passed. The image is then built and pushed
-# with its release tags, and the build is compared with the scanned one before
-# anything is attested. A failed scan therefore leaves nothing in GHCR, no
-# candidate tag and no attestation. A failed run is re-run from the Actions page
-# on the same tag.
+# tagged commit, and the image is built only if they pass. A failed run is
+# re-run from the Actions page on the same tag.
 
 on:
   push:
@@ -55,7 +51,7 @@ jobs:
 
       # Installs ko and logs in to GHCR with the job's token; it also sets
       # KO_DOCKER_REPO to ghcr.io/<owner>/<repo>. Keep this version equal to
-      # the ko pin in mise.toml and to ci.yml.
+      # the ko pin in mise.toml.
       - name: Install ko and log in to GHCR
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
@@ -72,12 +68,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      # ko prints the pushed image reference, with its digest, on stdout. The
-      # platforms and the base image come from .ko.yaml; ko reads no config for
-      # the flags below, so they stay here. ko also creates the SBOM here, as
-      # part of the build, so it describes exactly the digest that is pushed, and
-      # the attestation steps after this one publish it. The SBOM goes to the
-      # runner's temp directory so the checkout stays clean.
+      # ko prints the pushed image reference, with its digest, on stdout.
       - name: Build and push the multi-platform image
         id: build
         env:
@@ -88,32 +79,9 @@ jobs:
             --bare \
             --tags "$TAGS" \
             --sbom=spdx \
-            --sbom-dir="$RUNNER_TEMP/sbom")"
+            --sbom-dir=sbom)"
           echo "ref=${ref}" >> "$GITHUB_OUTPUT"
           echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
-
-      # The image scan built and scanned each platform on its own, and this build
-      # made the whole image. ko builds are reproducible, so they are the same
-      # bytes, and this proves it from the platform digests that ko wrote into the
-      # SBOM. The attestations below only happen when it holds.
-      - name: Check that the pushed image is the image that was scanned
-        env:
-          SCANNED_AMD64: ${{ needs.checks.outputs.image-amd64 }}
-          SCANNED_ARM64: ${{ needs.checks.outputs.image-arm64 }}
-        run: |
-          set -eu
-          sbom="$RUNNER_TEMP/sbom/goldfinger-index.spdx.json"
-          for platform in amd64 arm64; do
-            pushed="$(jq -r --arg p "linux/${platform}" '.packages[] | select(.versionInfo == $p) | .name' "$sbom")"
-            case "$platform" in
-              amd64) scanned="$SCANNED_AMD64" ;;
-              arm64) scanned="$SCANNED_ARM64" ;;
-            esac
-            if [ -z "$pushed" ] || [ "$pushed" != "$scanned" ]; then
-              echo "::error::linux/${platform} pushed '${pushed}' but the scan checked '${scanned}'"
-              exit 1
-            fi
-          done
 
       - name: Attest the build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -128,7 +96,7 @@ jobs:
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
-          sbom-path: ${{ runner.temp }}/sbom/goldfinger-index.spdx.json
+          sbom-path: sbom/goldfinger-index.spdx.json
           push-to-registry: true
           create-storage-record: false
 

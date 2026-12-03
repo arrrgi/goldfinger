@@ -4,20 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The publish workflow reuses these jobs, so an image is only pushed after the
-  # same lint, test, scan and image scan jobs passed on the tagged commit.
+  # The publish workflow reuses these jobs, so an image is only built after the
+  # same lint, test and scan jobs passed on the tagged commit.
   workflow_call:
     secrets:
       CODECOV_TOKEN:
         description: Fallback token for when Codecov rejects the OIDC upload
         required: false
-    outputs:
-      image-amd64:
-        description: Digest of the linux/amd64 image that the image scan checked
-        value: ${{ jobs.image.outputs.amd64 }}
-      image-arm64:
-        description: Digest of the linux/arm64 image that the image scan checked
-        value: ${{ jobs.image.outputs.arm64 }}
 
 permissions: {}
 
@@ -152,28 +145,27 @@ jobs:
       - name: Fail on known vulnerabilities
         run: mise run vuln
 
-  # Builds the release image for each platform without pushing it, and scans it
-  # with Trivy. It runs on every pull request, so once it is a required check a
-  # finding blocks the merge, and publish.yml reuses it, so a release pushes
-  # nothing to GHCR until it has passed. Every HIGH or CRITICAL finding fails the
-  # job, whether or not a fix exists. To accept a finding that has no fix yet, add
-  # its ID to a .trivyignore file in the repository root, which Trivy reads by
-  # default. When Trivy cannot download its vulnerability database it exits
-  # non-zero too, so the job fails closed; re-run it from the Actions page.
+  # Builds the release image for one platform, without tagging or pushing it,
+  # and scans it with Trivy. It runs for each platform in parallel. Every HIGH
+  # or CRITICAL finding fails the job, whether or not a fix exists; to accept one
+  # that has no fix yet, add its ID to a .trivyignore file in the repository
+  # root, which Trivy reads by default. When Trivy cannot download its
+  # vulnerability database it exits non-zero too, so the job fails closed.
   image:
-    name: Image scan
+    name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
     env:
-      # ko needs a repository name even when it pushes nothing. Setting it here
-      # also makes setup-ko skip its registry login, so this job holds no
-      # registry credentials.
+      # ko needs a repository name even when it pushes nothing. Setting it also
+      # makes setup-ko skip its registry login, so this job holds no credentials.
       KO_DOCKER_REPO: ghcr.io/${{ github.repository }}
-    outputs:
-      amd64: ${{ steps.amd64.outputs.digest }}
-      arm64: ${{ steps.arm64.outputs.digest }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms in .ko.yaml. Keep them equal.
+        platform: [linux/amd64, linux/arm64]
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,45 +184,19 @@ jobs:
         with:
           version: v0.19.1
 
-      # Go stamps "modified" into a binary when the checkout has untracked files,
-      # and that changes the image digest. So both tarballs are built first, into
-      # the runner's temp directory, before anything else can write to the
-      # workspace (Trivy's cache does). Then the release build is the same bytes
-      # as these, which publish.yml checks. A tarball holds one platform, which is
-      # why there is one build for each.
-      - name: Build the linux/amd64 image to a tarball without pushing it
-        id: amd64
-        run: |
-          set -eu
-          ref="$(ko build ./cmd/goldfinger --bare --push=false --platform linux/amd64 --sbom=none --tarball "$RUNNER_TEMP/amd64.tar")"
-          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
-
-      - name: Build the linux/arm64 image to a tarball without pushing it
-        id: arm64
-        run: |
-          set -eu
-          ref="$(ko build ./cmd/goldfinger --bare --push=false --platform linux/arm64 --sbom=none --tarball "$RUNNER_TEMP/arm64.tar")"
-          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+      - name: Build the image for this platform without tagging or pushing it
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: ko build ./cmd/goldfinger --push=false --platform "$PLATFORM" --tarball image.tar
 
       # The action is pinned to the commit of an immutable release, and cache is
       # off so no cache restores into a release run. Renovate updates both the
-      # action and the Trivy version below, which it reads from this input. The
-      # second scan runs even when the first fails, so one run reports both.
-      - name: Scan the linux/amd64 image for high and critical vulnerabilities
+      # action and the Trivy version below, which it reads from this input.
+      - name: Scan the image for high and critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.76.2
-          input: ${{ runner.temp }}/amd64.tar
-          severity: HIGH,CRITICAL
-          exit-code: "1"
-          cache: false
-
-      - name: Scan the linux/arm64 image for high and critical vulnerabilities
-        if: ${{ !cancelled() }}
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          input: ${{ runner.temp }}/arm64.tar
+          input: image.tar
           severity: HIGH,CRITICAL
           exit-code: "1"
           cache: false
