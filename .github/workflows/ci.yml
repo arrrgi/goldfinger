@@ -146,11 +146,16 @@ jobs:
         run: mise run vuln
 
   image:
-    name: Image scan
+    name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms in .ko.yaml, which publish.yml pushes. Keep them equal.
+        platform: [linux/amd64, linux/arm64]
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,26 +165,29 @@ jobs:
       - name: Install the pinned tools
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      # ko builds are reproducible, so this file holds the same linux/amd64
-      # image that publish.yml later pushes for the same commit.
+      # ko builds are reproducible, so this file holds the same image for this
+      # platform that publish.yml later pushes for the same commit.
       - name: Build the release image to a tarball without pushing it
+        env:
+          IMAGE_PLATFORM: ${{ matrix.platform }}
         run: mise run image
 
       # Scans the distroless base's OS packages and the Go version and modules
-      # recorded in the binary. Only vulnerabilities that have a fixed version
-      # and rate HIGH or CRITICAL fail the job, and so, through publish.yml,
-      # the release before anything is pushed. When Trivy cannot download its
-      # vulnerability database it exits non-zero too, so the job fails closed;
-      # re-run it from the Actions page. The action is pinned to the commit of
-      # an immutable release, and cache is off so no cache restores into a
-      # release run. Renovate keeps the Trivy version below current.
-      - name: Scan the image for fixable high and critical vulnerabilities
+      # recorded in the binary. Every HIGH or CRITICAL finding fails the job,
+      # whether or not a fix exists, and so, through publish.yml, the release
+      # before anything is pushed. To accept a finding that has no fix yet, add
+      # its ID to a .trivyignore file in the repository root, which Trivy reads
+      # by default. When Trivy cannot download its vulnerability database it
+      # exits non-zero too, so the job fails closed; re-run it from the Actions
+      # page. The action is pinned to the commit of an immutable release, and
+      # cache is off so no cache restores into a release run. Renovate keeps
+      # the Trivy version below current.
+      - name: Scan the image for high and critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           # renovate: datasource=github-releases depName=aquasecurity/trivy
           version: v0.76.2
           input: image.tar
           severity: HIGH,CRITICAL
-          ignore-unfixed: true
           exit-code: "1"
           cache: false
