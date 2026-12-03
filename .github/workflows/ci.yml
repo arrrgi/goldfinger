@@ -191,3 +191,23 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
           cache: false
+
+  # The one name to require on main, so adding or removing a platform above never
+  # changes the branch policy. It runs whatever the platform scans did: GitHub
+  # counts a skipped required check as passing, so a skipped scan job must not
+  # skip this one. It holds no credentials and does no work beyond the check.
+  image-scan:
+    name: Image scan
+    needs: image
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail unless the scan passed on every platform
+        env:
+          RESULT: ${{ needs.image.result }}
+        run: |
+          set -eu
+          echo "Platform scans: $RESULT"
+          [ "$RESULT" = "success" ]
