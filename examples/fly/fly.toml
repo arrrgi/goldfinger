@@ -2,7 +2,10 @@
 #
 # Goldfinger answers only WebFinger lookups, so it needs no database and no
 # volume. Use your own app name, issuer URL and admin email. The app must serve
-# the domain of ISSUER_ADMIN_EMAIL: add that domain with `fly certs add`.
+# the domain of ISSUER_ADMIN_EMAIL: add that domain with `fly certs add`. That
+# domain is either a separate identity apex domain, such as example.id, or a
+# subdomain of an apex that serves a website, such as id.example.com, and it
+# serves no website itself.
 #
 # The image tag is `latest` so a first try needs no version lookup; pin a
 # version before relying on this (see the README).
@@ -18,7 +21,8 @@ primary_region = "syd"
   # https only. The host must be the admin email's domain or a subdomain of it.
   ISSUER_URL = "https://oidc.example.com"
   # The address you enter on Tailscale's sign-up page. Its domain is the only
-  # domain Goldfinger answers.
+  # domain Goldfinger answers. On a subdomain, use ISSUER_URL
+  # "https://oidc.id.example.com" with ISSUER_ADMIN_EMAIL "admin@id.example.com".
   ISSUER_ADMIN_EMAIL = "admin@example.com"
   # Goldfinger's default port; it must equal internal_port below.
   PORT = "8080"
