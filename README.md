@@ -1,4 +1,5 @@
-![Goldfinger](assets/goldfinger-logo.svg)
+<!-- rumdl-disable-next-line MD041 -->
+<img src="assets/goldfinger-logo.svg" alt="Goldfinger" width="100%">
 
 # Goldfinger
 
@@ -18,13 +19,25 @@ Goldfinger is a single static binary, shipped as a container image, that answers
 GET /.well-known/webfinger?resource=acct:admin@example.com
 ```
 
-It returns the issuer URL you configured for the one domain in your administrator email, and a plain `404` for any other domain. That domain can be a registered domain such as `example.com` or a subdomain such as `id.example.com`. Goldfinger never looks at the request's `Host` header, so it works on whichever host the domain's traffic reaches. It has no database, no state and no outbound calls.
+It returns the issuer URL you configured for the one domain in your administrator email, and a plain `404` for any other domain. That domain can be a separate identity apex domain such as `example.id` or a subdomain of an apex you already use, such as `id.example.com`. Goldfinger never looks at the request's `Host` header, so it works on whichever host the domain's traffic reaches. It has no database, no state and no outbound calls.
 
-## Do not run it on a domain that serves a website
+## Where to run it: a separate apex domain or a subdomain
 
-Goldfinger listens on the whole origin and is not a reverse proxy. If you put it on a host that already serves a website, such as a domain apex, it takes over every request to that host.
+Goldfinger listens on the whole origin and is not a reverse proxy. The host it answers on cannot also serve a website, because Goldfinger takes over every request to that host. It works at either of two kinds of domain, with the same flags:
 
-The pattern that works is one dedicated domain for OIDC:
+| | Separate identity apex domain | Subdomain of your existing apex |
+| --- | --- | --- |
+| Example domain | `example.id` | `id.example.com` |
+| Goldfinger answers at | `https://example.id` | `https://id.example.com` |
+| Identity provider, which is the issuer URL | `https://oidc.example.id` | `https://oidc.id.example.com` |
+| `--issuer-admin-email` | `admin@example.id` | `admin@id.example.com` |
+| Your website | Is not on this domain | Stays on `example.com` |
+
+Pick the subdomain when a website already owns the apex. Pick a separate apex domain when you want a domain only for identity.
+
+### A separate identity apex domain
+
+One dedicated domain handles OIDC:
 
 - Goldfinger answers WebFinger at the domain itself, for example `https://example.id`.
 - Your identity provider sits on a subdomain such as `https://oidc.example.id`, and that is the issuer URL.
@@ -32,9 +45,9 @@ The pattern that works is one dedicated domain for OIDC:
 
 That one domain can also be the identity provider for services on other domains that use custom OIDC.
 
-### Using a subdomain
+### A subdomain of your existing apex
 
-If your website already owns the apex, give Goldfinger a subdomain instead. Use an administrator email on that subdomain, and keep the issuer on or beneath it:
+If a website already owns the apex, give Goldfinger a subdomain instead. Use an administrator email on that subdomain, and keep the issuer on or beneath it:
 
 ```bash
 docker run --rm -p 8080:8080 ghcr.io/arrrgi/goldfinger:latest \
@@ -104,15 +117,15 @@ A lookup for a different domain returns `404`, and one that is not an `acct:` ad
 
 ## Run it with Docker Compose
 
-[`examples/compose`](examples/compose) runs Traefik, Pocket ID and Goldfinger on one host. Traefik obtains certificates with the Let's Encrypt HTTP-01 challenge, redirects HTTP to HTTPS, and routes by host: the domain itself goes to Goldfinger, and `oidc.<domain>` goes to Pocket ID. It is an illustration, not a production deployment.
+[`examples/docker-compose`](examples/docker-compose) runs Traefik, Pocket ID and Goldfinger on one host. Traefik obtains certificates with the Let's Encrypt HTTP-01 challenge, redirects HTTP to HTTPS, and routes by host: the domain itself goes to Goldfinger, and `oidc.<domain>` goes to Pocket ID. It is an illustration, not a production deployment.
 
 You need:
 
-- a domain you dedicate to OIDC, with DNS records for both the domain and `oidc.<domain>` pointing at the host,
+- a domain for Goldfinger that serves no website, either a separate identity apex domain such as `example.id` or a subdomain of your apex such as `id.example.com`, with DNS records for both the domain and `oidc.<domain>` pointing at the host (a subdomain `id.example.com` gives Pocket ID `oidc.id.example.com`),
 - ports `80` and `443` open to the internet, because the HTTP-01 challenge needs them.
 
 ```bash
-cd examples/compose
+cd examples/docker-compose
 cp .env.example .env
 # edit .env: DOMAIN, ADMIN_EMAIL (an address at DOMAIN) and ACME_EMAIL
 
@@ -140,7 +153,7 @@ docker compose up -d
 
 Pocket ID encrypts its data with that key, so keep the key together with the `pocket-id-data` volume. Replacing the key without re-encrypting leaves the stored data unreadable. To change it, use Pocket ID's `encryption-key-rotate` command, as its documentation describes.
 
-**Create the Pocket ID administrator straight away.** Pocket ID lets the first visitor to its setup page become the administrator, and the stack is reachable from the internet as soon as DNS and the certificate are ready. Open `https://oidc.<domain>/setup` and register your passkey immediately. To close the gap, uncomment the two allowlist labels on the `pocket-id` service in `compose.yaml` and put your own address in them, then remove them once the administrator exists. The setup page stops working after the first account is created.
+**Create the Pocket ID administrator straight away.** Pocket ID lets the first visitor to its setup page become the administrator, and the stack is reachable from the internet as soon as DNS and the certificate are ready. Open `https://oidc.<domain>/setup` and register your passkey immediately. To close the gap, uncomment the two allowlist labels on the `pocket-id` service in `docker-compose.yaml` and put your own address in them, then remove them once the administrator exists. The setup page stops working after the first account is created.
 
 The `.env` file and the `secrets` directory are ignored by Git, and must never be committed. The example sets Pocket ID's `APP_URL`, a `TRUST_PROXY` range that matches the stack's fixed subnet, the encryption key through a Docker secret, and `ANALYTICS_DISABLED`. Goldfinger runs with a read-only filesystem, every capability dropped, `no-new-privileges` and a health check. The compose file passes `docker compose --env-file .env.example config`.
 
@@ -158,7 +171,7 @@ fly certs add example.com   # the domain of ISSUER_ADMIN_EMAIL
 fly deploy
 ```
 
-Point DNS for that domain at the app as `fly certs add` instructs. The comments in the file show the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy, and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
+Point DNS for that domain at the app as `fly certs add` instructs. The domain can be a separate identity apex domain such as `example.id` or a subdomain such as `id.example.com`, and for a subdomain you run `fly certs add id.example.com`. The comments in the file show the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy, and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
 
 ## Run several instances on one host
 

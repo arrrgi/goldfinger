@@ -4,6 +4,11 @@
 #   ${DOMAIN}       -> Goldfinger (the WebFinger lookup Tailscale makes)
 #   oidc.${DOMAIN}  -> Pocket ID  (the OIDC identity provider)
 #
+# DOMAIN is either a separate identity apex domain, such as example.id, or a
+# subdomain of an apex that serves a website, such as id.example.com, where
+# Pocket ID then sits at oidc.id.example.com. Either way DOMAIN itself serves no
+# website, because Goldfinger answers every request to it.
+#
 # This is an example, not a production deployment. Image tags are `latest` so a
 # first try needs no version lookup; pin them before relying on this (see the
 # README). Setup steps are in the README.

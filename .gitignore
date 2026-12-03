@@ -6,5 +6,5 @@ coverage.out
 *.sarif
 
 # local files for the Docker Compose example, which hold real settings and secrets
-examples/compose/.env
-examples/compose/secrets/
+examples/docker-compose/.env
+examples/docker-compose/secrets/

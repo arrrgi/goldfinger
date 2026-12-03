@@ -75,6 +75,11 @@ respect-gitignore = true
 paragraphs = false
 code-blocks = false
 
+# The README header is an <img> tag, because a Markdown image cannot set the
+# width that makes the logo fill the page. No other HTML is allowed.
+[MD033]
+allowed-elements = ["img"]
+
 # [MD044]
 # names = ["rumdl", "Markdown", "GitHub"]  # Proper names that should be capitalized correctly
 # code-blocks = false  # Check code blocks for proper names (default: false, skips code blocks)
