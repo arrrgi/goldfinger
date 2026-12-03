@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-12-build-tooling-and-supply-chain-updates",
   "spec_path": ".flow/tasks/gh-12-build-tooling-and-supply-chain-updates.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Build tooling and supply chain updates",
   "updated_at": "2026-12-02T23:41:08.109541Z"
 }
