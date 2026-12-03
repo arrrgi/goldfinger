@@ -1,0 +1,15 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-02T23:41:08.109541Z",
+  "depends_on": [],
+  "id": "gh-12-build-tooling-and-supply-chain-updates.1",
+  "implicit_owner": true,
+  "priority": null,
+  "spec": "gh-12-build-tooling-and-supply-chain-updates",
+  "spec_path": ".flow/tasks/gh-12-build-tooling-and-supply-chain-updates.1.md",
+  "status": "done",
+  "title": "Implement Build tooling and supply chain updates",
+  "updated_at": "2026-12-02T23:41:08.109541Z"
+}

@@ -193,7 +193,7 @@ The examples use the `latest` tag so a first try needs no version lookup. Pinnin
 
 Tags have no `v` prefix. For the strictest pin, use the image digest, which you can read with `docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:0.1.0`. Pin the Traefik and Pocket ID images in the compose example the same way.
 
-The image is one multi-platform index for `linux/amd64` and `linux/arm64`, based on a distroless static image, and runs as a non-root user.
+The image is one multi-platform index for `linux/amd64` and `linux/arm64`, based on [Chainguard's static image](https://images.chainguard.dev/directory/image/static/overview), and runs as a non-root user.
 
 ## Verify the image
 
@@ -207,6 +207,8 @@ gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldf
 ```
 
 The first command checks that the image has a signed provenance attestation from this repository's GitHub Actions. The second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
+
+`ko` writes the SBOM during the image build, so it names the exact image index digest that is published. The attested SBOM lists that index, the base image it is built on and the digest of each platform image. It does not list the Go modules or the base image's operating system packages. `.ko.yaml` pins the base image by digest, and Chainguard publishes a signed SPDX SBOM attestation for that digest, which you can fetch with `cosign` to see those packages. Separately, CI builds the image and scans each platform with [Trivy](https://trivy.dev) on every pull request and again before every release. A vulnerability rated high or critical fails that check, and a release pushes nothing to the GitHub Container Registry until it has passed.
 
 The repository check accepts an attestation from any workflow in this repository. To require the release workflow in particular, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish.yml` to the first command.
 

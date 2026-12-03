@@ -77,7 +77,6 @@ jobs:
           set -eu
           ref="$(ko build ./cmd/goldfinger \
             --bare \
-            --platform=linux/amd64,linux/arm64 \
             --tags "$TAGS" \
             --sbom=spdx \
             --sbom-dir=sbom)"

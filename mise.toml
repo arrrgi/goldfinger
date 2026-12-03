@@ -17,6 +17,12 @@ zizmor = "1.33.1"
 [env]
 HK_MISE = 1
 
+# Register the git hooks when someone enters the repository and after every tool
+# install, so a fresh clone needs no separate setup step.
+[hooks]
+enter = "mise run setup"
+postinstall = "mise run setup"
+
 [settings]
 idiomatic_version_file_enable_tools = ["go"]
 
@@ -44,7 +50,7 @@ description = "Run every lint check over the whole repository"
 run = "hk check --all"
 
 [tasks.setup]
-description = "Register the git hooks (run once after mise install)"
+description = "Register the git hooks (mise runs this on entering the repository and after install)"
 run = "hk install --mise"
 
 [tasks.pre-commit]
