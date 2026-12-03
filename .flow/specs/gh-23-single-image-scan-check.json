@@ -8,12 +8,67 @@
   "default_sync": null,
   "depends_on_epics": [],
   "id": "gh-23-single-image-scan-check",
-  "impl_review_rounds": {},
+  "impl_review_rounds": {
+    "gh-23-single-image-scan-check.1": 1
+  },
   "next_task": 1,
   "no_plan": true,
   "plan_review_rounds": 0,
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
+  "review_attempts": [
+    {
+      "artifact_sha256": "ec87d26f1ce5be61098ee1c5e7cc2149628b9912c5ecac6e717da445fc074ca6",
+      "backend": "codex",
+      "base_sha": "be9861d46f82b206650c7571977bad02e2dfdbff",
+      "counter_kind": "impl",
+      "effort": "medium",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "findings_digest": {
+        "backend": "codex",
+        "digest_truncated": false,
+        "items": [
+          {
+            "chainRoot": "finding-6dc77d055eee5c355c1dde0b76936b8c",
+            "classification": "introduced",
+            "findingId": "finding-6dc77d055eee5c355c1dde0b76936b8c",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          }
+        ],
+        "reviewKind": "implementation"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "ae468ba56d61a58b4496a42ef7f70314e6a9073c",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "gpt-6.2-sol",
+      "outcome": "verdict",
+      "output_bytes": 62456,
+      "output_sha256": "a3fbbda3728e43b8ad6404e1040fc1c5be54d11d98ce0d197776d26f55204406",
+      "reservation_id": "c46521d6ec7840beaea001e18461aa3c",
+      "round_consumed": true,
+      "scope": "impl:gh-23-single-image-scan-check.1",
+      "superseded_by": null,
+      "task": "gh-23-single-image-scan-check.1",
+      "timestamp": "2026-12-03T07:08:27.390955Z",
+      "tool_calls": 10,
+      "verdict": "NEEDS_WORK"
+    }
+  ],
+  "review_hash_epoch": {},
+  "review_pending_rounds": {},
+  "review_reservations": {},
+  "review_transport_failures": {
+    "impl:gh-23-single-image-scan-check.1": 0
+  },
   "spec_path": ".flow/specs/gh-23-single-image-scan-check.md",
   "status": "open",
   "title": "Single image scan check",
@@ -29,5 +84,5 @@
     "mergeBaseTracker": "# Single image scan check\n\n## Conversation Evidence\n\n> user (turn 1): \"we need a small fix to the CI pipeline so there is a singular image scan check instead of two named Image scan checks per platform to add to the mail branch policy\"\n\n## Goal & Context\n\nThe image scan runs once for each platform, so CI reports two checks, `Image scan (linux/amd64)` and `Image scan (linux/arm64)`. A branch policy requires checks by name, so it would need both names and would break whenever a platform is added or removed. The goal is one check named `Image scan` that stands for the scan on every platform, so the owner can add that one name to the policy for `main`. [paraphrase] [strategy:Automated testing and packaging]\n\n<!-- Source: 40% user / 50% [paraphrase] / 10% [inferred] -->\n\n## Architecture & Data Models\n\nThe platform scans keep running in parallel as they do today. A final CI job named `Image scan` waits for all of them and reports one result for the whole scan. [paraphrase]\n\n## Edge Cases & Constraints\n\n- GitHub treats a skipped required check as passing, so the single check must run even when a platform scan fails, is cancelled or is skipped, and must itself report failure then. [inferred]\n- The single check's name must not match the name of any platform scan, or a required check named `Image scan` could be satisfied by the wrong job. [inferred]\n- A platform added to or removed from the scan later changes nothing about the required name. [paraphrase]\n\n## Acceptance Criteria\n\n- **R1:** CI reports one check named `Image scan` that passes only when the image scan passed on every platform. Errors: a platform scan that failed, was cancelled or was skipped makes `Image scan` fail; it never reports success while any platform scan did not succeed. [paraphrase] [strategy:Automated testing and packaging]\n- **R2:** `Image scan` is reported on every pull request and every push to `main` that runs CI, so it can be required on `main`. (No error surface beyond R1.) [inferred]\n\n## Boundaries\n\n- The image scan itself does not change: the same platforms, scanner, severity gate and build. [inferred]\n- The other pull request checks do not change. [paraphrase]\n- Adding `Image scan` to the required checks on `main` is the repository owner's settings step, done after the check exists, and is not part of this change. [paraphrase]\n\n## Decision Context\n\nRequired checks match a job by its name, and a matrix job takes one name per platform. Giving both platform jobs the same name was rejected: two checks with one name let a passing platform hide a failing one. Running every platform in one job was rejected because the scans run in parallel on purpose. A final job that depends on the platform scans gives one stable name. It needs no new action: the job runs whatever the platform scans did and fails unless they all succeeded, so no added dependency or tool. [inferred]",
     "url": "https://github.com/arrrgi/goldfinger/issues/23"
   },
-  "updated_at": "2026-12-03T07:06:29.326753Z"
+  "updated_at": "2026-12-03T08:13:13.610059Z"
 }
