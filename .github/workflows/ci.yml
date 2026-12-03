@@ -4,19 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
-  # The publish workflow reuses these jobs, so an image is only built after the
-  # same lint, test and scan jobs passed on the tagged commit.
-  workflow_call:
-    secrets:
-      CODECOV_TOKEN:
-        description: Fallback token for when Codecov rejects the OIDC upload
-        required: false
 
 permissions: {}
 
 concurrency:
-  # github.workflow is the caller's name in a reusable call, so the publish
-  # checks never replace a pending push run.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
