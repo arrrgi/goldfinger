@@ -1,6 +1,6 @@
 [tools]
 biome = "2.6.7"
-go = "1.27.4"
+go = "1.27.5"
 golangci-lint = "2.15.0"
 hk = "2.11.1"
 jactionlint = "2.6.0"
