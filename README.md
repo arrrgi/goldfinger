@@ -3,7 +3,7 @@
 
 # Goldfinger
 
-A small Go service that answers the OIDC WebFinger lookup Tailscale makes at sign-up. Self-host it or run it on a PaaS.
+A small Go service that answers the OIDC WebFinger lookup Tailscale makes at sign-up. Self-host it or run it on a PaaS service.
 
 ## The problem
 
@@ -72,7 +72,39 @@ The three known paths accept `GET` and `HEAD` and return `405` for any other met
 
 ## Try it locally
 
-Any `https` issuer URL and matching email domain work for a local test.
+Each release image carries a signed build provenance attestation and an SPDX software bill of materials (SBOM), both created by this repository's release workflow. Verify them with the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
+
+```bash
+gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger
+
+gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
+The first command checks for a signed provenance attestation from this repository's GitHub Actions, and the second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
+
+[Ko](https://ko.build) writes the SBOM during the build, so it names the exact index digest that is published. It lists that index, the base image and the digest of each platform image. It does not list the Go modules or the base image's operating system packages. `.ko.yaml` pins the base image by digest, and Chainguard publishes a signed SPDX SBOM attestation for that digest, which you can fetch with `cosign`. CI also builds the image and scans each platform with [Trivy](https://trivy.dev) on every pull request. A high or critical vulnerability fails that check, and the check must pass before the change that builds the release can merge.
+
+The repository check accepts an attestation from any workflow in this repository. To require the publish workflow, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish-image.yml` to the first command.
+
+These commands check the image the tag points to at that moment, so verifying `latest` does not tell you which image you will run. Resolve the tag to one digest, verify both attestations for that digest, and run that digest:
+
+```bash
+digest=$(docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:latest --format '{{.Manifest.Digest}}')
+
+gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger
+
+gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger \
+  --predicate-type https://spdx.dev/Document/v2.3
+
+docker run --rm -p 8080:8080 "ghcr.io/arrrgi/goldfinger@$digest" \
+  --issuer-url https://oidc.example.com \
+  --issuer-admin-email admin@example.com
+```
+
+Use a release tag such as `0.2.1` in place of `latest` for a specific version, and deploy with the same digest.
+
+Run the image with flags, then check it with `curl`. Any `https` issuer URL and matching email domain can work for a local test.
 
 ```bash
 docker run --rm -p 8080:8080 ghcr.io/arrrgi/goldfinger:latest \
@@ -101,7 +133,11 @@ A lookup for a different domain returns `404`, and one that is not an `acct:` ad
 
 [`examples/docker-compose`](examples/docker-compose) runs Traefik, Pocket ID and Goldfinger on one host. Traefik gets certificates through the Let's Encrypt HTTP-01 challenge, redirects HTTP to HTTPS and routes by host: the domain goes to Goldfinger and `oidc.<domain>` goes to Pocket ID. It is an illustration, not a production deployment.
 
-You need a domain that serves no website, with DNS records for the domain and `oidc.<domain>` pointing at the host (for `id.example.com`, Pocket ID sits at `oidc.id.example.com`), and ports `80` and `443` open to the internet for the challenge.
+You will need:
+
+- An apex domain or a subdomain that doesn't serve an existing website.
+- DNS records for the domain and `oidc.<domain>` pointing at the host (for `id.example.com`, Pocket ID sits at `oidc.id.example.com`),
+- Ports `80` and `443` open from the internet to the host for the challenge HTTP-01 challenge.
 
 ```bash
 cd examples/docker-compose
@@ -131,7 +167,7 @@ docker compose up -d
 
 Pocket ID encrypts its data with that key, so keep the key with the `pocket-id-data` volume. Replacing the key without re-encrypting leaves the stored data unreadable. To change it, use Pocket ID's `encryption-key-rotate` command, as its documentation describes.
 
-**Create the Pocket ID administrator straight away.** The first visitor to Pocket ID's setup page becomes the administrator, and the stack is reachable from the internet as soon as DNS and the certificate are ready. Open `https://oidc.<domain>/setup` and register your passkey immediately. To close the gap, uncomment the two allowlist labels on the `pocket-id` service in `docker-compose.yaml` and put your own address in them, then remove them once the administrator exists. The setup page stops working after the first account is created.
+**Create the Pocket ID administrator straight away.** The first visitor to Pocket ID's setup page becomes the administrator, and the stack is reachable from the internet as soon as DNS and the certificate are ready. Open `https://oidc.<domain>/setup` and register your passkey immediately. To close the gap before you start, uncomment the two allowlist labels on the `pocket-id` service in `docker-compose.yaml` and put your own public IP address in them, then remove them once the administrator exists. The setup page stops working after the first account is created.
 
 The `.env` file and the `secrets` directory are ignored by Git and must never be committed. The example sets Pocket ID's `APP_URL`, a `TRUST_PROXY` range that matches the stack's fixed subnet, the encryption key through a Docker secret, and `ANALYTICS_DISABLED`. Goldfinger runs with a read-only filesystem, every capability dropped, `no-new-privileges` and a health check. The compose file passes `docker compose --env-file .env.example config`.
 
@@ -155,20 +191,6 @@ The health check only controls routing. It never restarts or stops the machine, 
 
 The comments in the file cover the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
 
-## Run several instances on one host
-
-One Goldfinger answers one email domain. To serve several domains from one host, run one instance per domain on its own port, and let your reverse proxy route each host name to its instance. Each instance's issuer must be on its own email domain.
-
-```bash
-docker run -d --name goldfinger-example-com -p 8081:8080 ghcr.io/arrrgi/goldfinger:latest \
-  --issuer-url https://oidc.example.com --issuer-admin-email admin@example.com
-
-docker run -d --name goldfinger-example-org -p 8082:8080 ghcr.io/arrrgi/goldfinger:latest \
-  --issuer-url https://oidc.example.org --issuer-admin-email admin@example.org
-```
-
-Port `8081` answers `example.com` and returns `404` for `example.org`, and port `8082` does the opposite.
-
 ## Check your endpoint before signing up
 
 Confirm the public endpoint answers before you enter the address at Tailscale:
@@ -190,39 +212,19 @@ For the strictest pin, use the image digest from `docker buildx imagetools inspe
 
 The image is one multi-platform index for `linux/amd64` and `linux/arm64`, based on [Chainguard's static image](https://images.chainguard.dev/directory/image/static/overview), and runs as a non-root user.
 
-## Verify the image
+## Optional use case: Run several instances on one host
 
-Each release image carries a signed build provenance attestation and an SPDX software bill of materials (SBOM), both created by this repository's release workflow. Verify them with the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
-
-```bash
-gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger
-
-gh attestation verify oci://ghcr.io/arrrgi/goldfinger:latest --repo arrrgi/goldfinger \
-  --predicate-type https://spdx.dev/Document/v2.3
-```
-
-The first command checks for a signed provenance attestation from this repository's GitHub Actions, and the second checks the SBOM attestation. Each exits `0` when the check passes and non-zero when it fails. If either fails, do not run the image.
-
-`ko` writes the SBOM during the build, so it names the exact index digest that is published. It lists that index, the base image and the digest of each platform image. It does not list the Go modules or the base image's operating system packages. `.ko.yaml` pins the base image by digest, and Chainguard publishes a signed SPDX SBOM attestation for that digest, which you can fetch with `cosign`. CI also builds the image and scans each platform with [Trivy](https://trivy.dev) on every pull request. A high or critical vulnerability fails that check, and the check must pass before the change that builds the release can merge.
-
-The repository check accepts an attestation from any workflow in this repository. To require the publish workflow, add `--signer-workflow arrrgi/goldfinger/.github/workflows/publish-image.yml` to the first command. The `0.1.0` image was signed by the workflow's earlier name, `publish.yml`, so use that path to verify it.
-
-These commands check the image the tag points to at that moment, so verifying `latest` does not tell you which image you will run. Resolve the tag to one digest, verify both attestations for that digest, and run that digest:
+One Goldfinger answers one email domain. To serve several domains from one host, run one instance per domain on its own port, and let your reverse proxy route each host name to its instance. Each instance's issuer must be on its own email domain.
 
 ```bash
-digest=$(docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:latest --format '{{.Manifest.Digest}}')
+docker run -d --name goldfinger-example-com -p 8081:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.example.com --issuer-admin-email admin@example.com
 
-gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger
-
-gh attestation verify "oci://ghcr.io/arrrgi/goldfinger@$digest" --repo arrrgi/goldfinger \
-  --predicate-type https://spdx.dev/Document/v2.3
-
-docker run --rm -p 8080:8080 "ghcr.io/arrrgi/goldfinger@$digest" \
-  --issuer-url https://oidc.example.com \
-  --issuer-admin-email admin@example.com
+docker run -d --name goldfinger-example-org -p 8082:8080 ghcr.io/arrrgi/goldfinger:latest \
+  --issuer-url https://oidc.example.org --issuer-admin-email admin@example.org
 ```
 
-Use a release tag such as `0.1.0` in place of `latest` for a specific version, and deploy with the same digest.
+Port `8081` answers `example.com` and returns `404` for `example.org`, and port `8082` does the opposite.
 
 ## Licence
 
