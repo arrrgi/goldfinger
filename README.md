@@ -3,7 +3,7 @@
 
 # Goldfinger
 
-A small Go service that answers the OIDC WebFinger lookup Tailscale makes at sign-up. Self-host it or run it on a PaaS service.
+A small Go service that answers the OIDC WebFinger lookup Tailscale makes at sign-up. Self-host it or run it on a PaaS.
 
 ## The problem
 
@@ -70,7 +70,7 @@ The three known paths accept `GET` and `HEAD` and return `405` for any other met
 | `/robots.txt` | Disallows everything. Every response also carries `X-Robots-Tag: noindex, nofollow, noarchive`. |
 | Any other path | A small `404` page. |
 
-## Try it locally
+## Verify the image
 
 Each release image carries a signed build provenance attestation and an SPDX software bill of materials (SBOM), both created by this repository's release workflow. Verify them with the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
@@ -104,6 +104,8 @@ docker run --rm -p 8080:8080 "ghcr.io/arrrgi/goldfinger@$digest" \
 
 Use a release tag such as `0.2.1` in place of `latest` for a specific version, and deploy with the same digest.
 
+## Try it locally
+
 Run the image with flags, then check it with `curl`. Any `https` issuer URL and matching email domain can work for a local test.
 
 ```bash
@@ -136,8 +138,8 @@ A lookup for a different domain returns `404`, and one that is not an `acct:` ad
 You will need:
 
 - An apex domain or a subdomain that doesn't serve an existing website.
-- DNS records for the domain and `oidc.<domain>` pointing at the host (for `id.example.com`, Pocket ID sits at `oidc.id.example.com`),
-- Ports `80` and `443` open from the internet to the host for the challenge HTTP-01 challenge.
+- DNS records for the domain and `oidc.<domain>` pointing at the host (for `id.example.com`, Pocket ID sits at `oidc.id.example.com`).
+- Ports `80` and `443` open from the internet to the host for the HTTP-01 challenge.
 
 ```bash
 cd examples/docker-compose
@@ -204,11 +206,11 @@ If the lookup fails, run `curl -i 'https://<domain>/.well-known/webfinger?resour
 
 The examples use `latest` so a first try needs no version lookup. Pin a version for anything beyond that, because `latest` moves with every stable release. Tags have no `v` prefix:
 
-- `0.1.0`, an exact release, which never changes,
-- `0.1`, which follows patch releases of that minor version,
+- `0.2.1`, an exact release, which never changes,
+- `0.2`, which follows patch releases of that minor version,
 - `latest`, the newest stable release.
 
-For the strictest pin, use the image digest from `docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:0.1.0`. Pin the Traefik and Pocket ID images in the compose example the same way.
+For the strictest pin, use the image digest from `docker buildx imagetools inspect ghcr.io/arrrgi/goldfinger:0.2.1`. Pin the Traefik and Pocket ID images in the compose example the same way.
 
 The image is one multi-platform index for `linux/amd64` and `linux/arm64`, based on [Chainguard's static image](https://images.chainguard.dev/directory/image/static/overview), and runs as a non-root user.
 
