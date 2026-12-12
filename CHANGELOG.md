@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/arrrgi/goldfinger/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.27.5 for four standard library vulnerabilities ([#25](https://github.com/arrrgi/goldfinger/issues/25)) ([6210404](https://github.com/arrrgi/goldfinger/commit/6210404e50be247968d937213cb45998f82fc6d1))
+
 ## [0.2.0](https://github.com/arrrgi/goldfinger/compare/v0.1.0...v0.2.0) (2026-12-03)
 
 
