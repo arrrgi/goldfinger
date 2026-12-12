@@ -1,14 +1,11 @@
 amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Builtins.pkl"
-// Using a coding agent? See https://hk.jdx.dev/agents
 
-// hk's Go builtins used: go_fmt, golangci_lint and gomod_tidy at commit.
-// go_vet, staticcheck, revive, err_check and go_sec are left out because
-// golangci-lint covers them. The vulnerability scan and the tests run at push
+// golangci-lint covers go_vet, staticcheck, revive, err_check and go_sec, so
+// those builtins are left out. The vulnerability scan and tests run at push
 // through mise tasks, so hooks and CI share one definition of each.
-// jactionlint lints workflow syntax and expressions; zizmor audits them for
-// security problems. They overlap on some rules, and each reports findings the
-// other misses.
+// jactionlint checks workflow syntax; zizmor audits workflow security. Each
+// reports findings the other misses.
 
 local linters = new Mapping<String, Step> {
     ["go_fmt"] = Builtins.go_fmt

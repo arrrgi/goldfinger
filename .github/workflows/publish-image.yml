@@ -1,10 +1,9 @@
 name: Publish
 
-# Called by release.yml, and only when release-please created a release in that
-# run. It has no trigger of its own, so a tag or release created by hand or by
-# the release automation starts nothing here, and a release publishes once. The
-# pull request already passed the checks, so none run again. A failed publish
-# job is re-run on its own from the release run's page.
+# Called by release.yml when release-please created a release. It has no trigger
+# of its own, so a tag or release made by hand starts nothing and each release
+# publishes once. The release pull request already passed the checks. A failed
+# publish job can be re-run from the release run's page.
 
 on:
   workflow_call:
@@ -37,9 +36,9 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      # The attestations name the commit this run started on, so the image must be
-      # built from that same commit. They differ when a hand-started run follows a
-      # later push to main; stopping is better than provenance for the wrong commit.
+      # The attestations name the commit this run started on, so the image must
+      # come from that commit. They differ when a hand-started run follows a later
+      # push to main; publishing nothing beats provenance for the wrong commit.
       - name: Require the release commit to be this run's commit
         env:
           RELEASE_SHA: ${{ inputs.sha }}
@@ -65,17 +64,15 @@ jobs:
           go-version-file: go.mod
           cache: false # a publishing job never restores a cache
 
-      # Installs ko and logs in to GHCR with the job's token; it also sets
-      # KO_DOCKER_REPO to ghcr.io/<owner>/<repo>. Keep this version equal to
-      # the ko pin in mise.toml.
+      # Installs ko, logs in to GHCR with the job token and sets KO_DOCKER_REPO.
+      # Keep this version equal to the ko pin in mise.toml.
       - name: Install ko and log in to GHCR
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
           version: v0.19.1
 
       # Only the newest release moves the shared tags, so re-running an older
-      # release's publish still pushes its own version and never rolls back the
-      # minor tag or latest. GitHub's latest release is the newest stable one.
+      # release's publish never rolls back the minor tag or latest.
       - name: Check whether this is the newest release
         id: newest
         env:
@@ -91,10 +88,10 @@ jobs:
             echo "moving=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # This run's ref is main, not the tag, so the version comes from the input.
-      # From vX.Y.Z, and with no image name, the action emits the bare tags X.Y.Z
-      # and X.Y, plus latest for a stable release (its default). A value that is
-      # not a version makes the action fail, so nothing is pushed.
+      # The run's ref is main, not the tag, so the version comes from the input.
+      # From vX.Y.Z the action emits X.Y.Z and X.Y, plus latest for a stable
+      # release. A value that is not a version fails the action, so nothing is
+      # pushed.
       - name: Compute the image tags from the release tag
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0

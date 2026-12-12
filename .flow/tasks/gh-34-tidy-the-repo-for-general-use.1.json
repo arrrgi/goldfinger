@@ -1,0 +1,15 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-12T01:53:26.568949Z",
+  "depends_on": [],
+  "id": "gh-34-tidy-the-repo-for-general-use.1",
+  "implicit_owner": true,
+  "priority": null,
+  "spec": "gh-34-tidy-the-repo-for-general-use",
+  "spec_path": ".flow/tasks/gh-34-tidy-the-repo-for-general-use.1.md",
+  "status": "todo",
+  "title": "Implement Tidy the repo for general use",
+  "updated_at": "2026-12-12T01:53:26.568949Z"
+}
