@@ -10,6 +10,8 @@
 > user (turn 1): "Check that the health check for Goldfinger is valid and not hallucinated by comparing with code and fixing it if it's wrong"
 > user (turn 1): "Update the coderabbit config to ignore all files in the .flow directory and descendants in code reviews"
 > user (turn 2, correction): "Something smells in the docker-compose.yaml file at line 106, it references `ko-app`. The spec should also plan to investigate this as a problem as the standard pattern is to land binaries in `/app`"
+> user (turn 3, correction): "Another claim to validate in this spec is whether the healthcheck on the Fly.io example will keep the app running despite the warm start claims and configuration, and whether these are conflicting use cases that need clarification in docs or the IaC YAML."
+> user (turn 3, correction): "Fix the release.yml line 67 issue too within the scope of this spec."
 
 ## Goal & Context
 
@@ -37,6 +39,8 @@ No new components. The change touches comments and prose in the existing source 
 - **R5:** The Goldfinger health check is verified against the code: the `--healthcheck` flag, the `/healthz` endpoint and its responses, the exit codes, the README description, and the Compose and Fly.io health check settings all agree with what the code does. The container health check is shown to work in the built image, which has no shell. Anything that disagrees with the code is corrected to match the code. Errors: a disagreement that only a code change can resolve is reported, not changed. [paraphrase]
 - **R6:** The CodeRabbit configuration excludes every file in the `.flow` directory and its descendants from code reviews, and the configuration still validates. Errors: no error surface beyond validation. [paraphrase]
 - **R7:** The `/ko-app/goldfinger` path in the Compose health check is investigated as a suspected problem, because the usual place for a container's binary is `/app`. The finding states what path the published image actually uses (its entrypoint is `/ko-app/goldfinger`, as read from `ghcr.io/arrrgi/goldfinger:latest`), why, whether the Compose health check and every other reference to the binary path work with it, and what it would take to land the binary in `/app` instead, with a recommendation. The finding is delivered in the pull request description and the task summary. Errors: if the path is wrong for the image, the reference is corrected to match the image; the image layout and the publish workflow are not changed here. [paraphrase]
+- **R8:** The Fly.io example's health check is validated against Fly's documentation for two questions: whether it keeps the machine running, and whether it conflicts with the scale-to-zero settings and the "quick cold start" claim. The answer is stated where the example is described, in the `fly.toml` comments and the README, and in the pull request description. Errors: a point Fly's documentation does not settle is marked as inferred, and a configuration value that the finding suggests changing is reported with a recommendation, not changed. [paraphrase]
+- **R9:** The `uses:` reference on line 67 of `release.yml` is checked against GitHub's workflow syntax documentation. A reference that is invalid is corrected to the documented form; a valid one is left as written, and either way the finding is recorded in the pull request description and the task summary. Errors: no error surface beyond the documentation check. [paraphrase]
 
 ## Boundaries
 

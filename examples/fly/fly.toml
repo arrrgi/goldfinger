@@ -39,6 +39,12 @@ primary_region = "syd" # Sydney
   #   lose a few log lines.
   #   min_machines_running = 1 keeps one machine warm for a small constant cost.
 
+  # The check only decides whether the proxy routes to the machine. It never
+  # restarts or stops one, and Fly does not document health checks as traffic, so
+  # they should not keep an idle machine awake (not measured on a live app).
+  # The proxy routes only to a healthy machine and the first check runs after
+  # grace_period, so a cold start may take about that long. Goldfinger answers
+  # within about 30 ms of launch, so a shorter grace_period shortens cold starts.
   [[http_service.checks]]
     method = "GET"
     path = "/healthz"

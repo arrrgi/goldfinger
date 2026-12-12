@@ -1,5 +1,5 @@
 ---
-satisfies: [R1, R2, R3, R4, R5, R6, R7]
+satisfies: [R1, R2, R3, R4, R5, R6, R7, R8, R9]
 ---
 # gh-34-tidy-the-repo-for-general-use.1 Implement Tidy the repo for general use
 
@@ -36,6 +36,6 @@ Follow-ups found, not changed:
 stage: impl-review - skipped(policy: risk - comment, documentation and config-key edits; the one executable change is an equivalent shell rewrite checked against the same registry outcomes)
 stage: plan-sync - skipped(config: planSync.enabled != true)
 ## Evidence
-- Commits: 187fbe5cdecd66a1d5f911e6fb0f10cedecf7772
-- Tests: mise run lint; mise run build; mise run test (go test -race -tags integration ./...); built binary run against the README endpoints; docker compose service healthy; gh attestation verify on latest
+- Commits:
+- Tests:
 - PRs:

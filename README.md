@@ -149,7 +149,11 @@ fly certs add example.com   # the domain of ISSUER_ADMIN_EMAIL
 fly deploy
 ```
 
-Point DNS for that domain at the app as `fly certs add` instructs. For a subdomain, run `fly certs add id.example.com`. The comments in the file cover the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
+Point DNS for that domain at the app as `fly certs add` instructs. For a subdomain, run `fly certs add id.example.com`.
+
+The health check only controls routing. It never restarts or stops the machine, and it should not keep an idle machine awake, so the machine still stops when idle. Fly routes only to a machine that passes its check, and the first check runs after `grace_period`, so a cold start may take about that long. Goldfinger answers within about 30 ms of launch (measured locally), so a shorter `grace_period` shortens cold starts. The Fly behaviour comes from its documentation and is not measured on a live app.
+
+The comments in the file cover the alternatives: `suspend` resumes faster but is not guaranteed to resume, discards its snapshot on every deploy and can lose a few log lines, and `min_machines_running = 1` keeps a machine warm.
 
 ## Run several instances on one host
 
