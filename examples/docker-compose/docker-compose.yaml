@@ -11,7 +11,7 @@
 # Image tags are `latest` for a quick first try; pin them before relying on
 # this. Setup steps are in the README.
 
-name: Tailscale OIDC stack
+name: tailscale-oidc-stack
 
 services:
   traefik:
