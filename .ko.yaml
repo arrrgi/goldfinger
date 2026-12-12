@@ -1,9 +1,9 @@
-# ko builds the image: no Dockerfile. The base is Chainguard's static image,
-# which is also ko's own default. The digest pins it, so a build never silently
-# changes underneath a release; the tag only names the stream Renovate follows.
+# ko builds the image, so there is no Dockerfile. The base is Chainguard's
+# static image, pinned by digest so a build never changes silently; the tag only
+# names the stream Renovate follows.
 defaultBaseImage: cgr.dev/chainguard/static:latest@sha256:9616212efb30553fb3426d2ce6dc82ff0c0199b209052683a76401331b654b80
 
-# The platforms every build targets, used whenever ko is given no --platform flag.
+# Platforms every build targets unless ko is given --platform.
 defaultPlatforms:
   - linux/amd64
   - linux/arm64

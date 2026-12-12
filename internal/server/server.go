@@ -33,7 +33,7 @@ type descriptor struct {
 	Links   []link `json:"links"`
 }
 
-// New returns an HTTP server for cfg with timeouts that blunt slow-client abuse.
+// New returns an HTTP server for cfg with short timeouts against slow clients.
 // The caller supplies the listener.
 func New(cfg config.Config, logger *slog.Logger) *http.Server {
 	return &http.Server{
@@ -118,9 +118,8 @@ func robots(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte(robotsBody))
 }
 
-// favicon answers the icon request a browser sends unprompted when a person
-// opens a Goldfinger URL. Goldfinger has no icon, and 204 says so without
-// sending the 404 page or logging a failed lookup for every tab load.
+// favicon answers a browser's unprompted icon request with 204: Goldfinger has
+// no icon, and a 404 would log a failed lookup on every tab load.
 func favicon(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }

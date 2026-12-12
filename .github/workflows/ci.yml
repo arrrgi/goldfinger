@@ -27,8 +27,7 @@ jobs:
       - name: Install the pinned tools
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
 
-      # The token turns on zizmor's online audits (known-vulnerable actions,
-      # impostor commits, ref confusion). It is read only by zizmor.
+      # The token enables zizmor's online audits.
       - name: Run every lint check
         env:
           ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
@@ -56,10 +55,9 @@ jobs:
       - name: Run the tests with the race detector and write coverage
         run: mise run coverage
 
-      # The three Codecov steps run after a failing test too, so one failure
-      # never hides the other. OIDC is tried first; when Codecov rejects it and a
-      # CODECOV_TOKEN secret exists, the token upload runs instead. Fork pull
-      # requests have no secret, so the action uploads tokenless on its own.
+      # Runs after a failed test too. OIDC goes first; if Codecov rejects it and
+      # CODECOV_TOKEN exists, the token upload runs instead. Fork pull requests
+      # have no secret and upload tokenless.
       - name: Upload coverage to Codecov with OIDC
         id: codecov_oidc
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -112,7 +110,7 @@ jobs:
       - name: Scan for known vulnerabilities and write SARIF
         run: mise run vuln-sarif
 
-      # Same token and reason as the lint job: it enables the online audits.
+      # Same token as the lint job.
       - name: Audit the workflows with zizmor and write SARIF
         env:
           ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
@@ -136,15 +134,11 @@ jobs:
       - name: Fail on known vulnerabilities
         run: mise run vuln
 
-  # Builds the release image for one platform, without tagging or pushing it,
-  # and scans it with Trivy. It runs for each platform in parallel. Every HIGH
-  # or CRITICAL finding fails the job, whether or not a fix exists; to accept one
-  # that has no fix yet, add its ID to a .trivyignore file in the repository
-  # root, which Trivy reads by default. When Trivy cannot download its
-  # vulnerability database it exits non-zero too, so the job fails closed.
-  # GitHub adds the matrix values to a matrix job's name whatever the name says,
-  # so these checks are named per platform; the branch policy requires the
-  # image-scan job below instead.
+  # Builds the release image for one platform without pushing it and scans it
+  # with Trivy. Every HIGH or CRITICAL finding fails the job, fixed or not; to
+  # accept one with no fix, add its ID to .trivyignore. A failed vulnerability
+  # database download also fails the job. GitHub appends matrix values to the job
+  # name, so branch protection requires the image-scan job below instead.
   image:
     name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
@@ -152,8 +146,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # ko needs a repository name even when it pushes nothing. Setting it also
-      # makes setup-ko skip its registry login, so this job holds no credentials.
+      # ko needs a repository name even when it pushes nothing; setting it also
+      # makes setup-ko skip its registry login.
       KO_DOCKER_REPO: ghcr.io/${{ github.repository }}
     strategy:
       fail-fast: false
@@ -170,7 +164,7 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: false # this job is part of the release path, so it never restores a cache
+          cache: false # release path: never restore a cache
 
       # Keep this version equal to the ko pin in mise.toml and to publish-image.yml.
       - name: Install ko
@@ -183,9 +177,8 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: ko build ./cmd/goldfinger --push=false --platform "$PLATFORM" --tarball image.tar
 
-      # The action is pinned to the commit of an immutable release, and cache is
-      # off so no cache restores into a release run. Renovate updates both the
-      # action and the Trivy version below, which it reads from this input.
+      # Pinned to an immutable release commit, cache off. Renovate updates the
+      # action and the Trivy version below.
       - name: Scan the image for high and critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -195,11 +188,9 @@ jobs:
           exit-code: "1"
           cache: false
 
-  # The one name to require on main, so adding or removing a platform above never
-  # changes the branch policy. It runs whatever the platform scans did: GitHub
-  # counts a skipped required check as passing, so a skipped scan job must not
-  # skip this one. It is not a matrix job, so its name stays exactly as written.
-  # It holds no credentials and does no work beyond the check.
+  # The one name to require on main, so adding or removing a platform never
+  # changes the branch policy. It always runs, because GitHub counts a skipped
+  # required check as passing.
   image-scan:
     name: Image scan
     needs: image

@@ -1,19 +1,17 @@
 # Illustrative stack: Traefik, Pocket ID and Goldfinger on one host.
 #
-# Traefik terminates TLS (Let's Encrypt, HTTP-01 challenge) and routes by host:
+# Traefik terminates TLS (Let's Encrypt, HTTP-01) and routes by host:
 #   ${DOMAIN}       -> Goldfinger (the WebFinger lookup Tailscale makes)
 #   oidc.${DOMAIN}  -> Pocket ID  (the OIDC identity provider)
 #
-# DOMAIN is either a separate identity apex domain, such as example.id, or a
-# subdomain of an apex that serves a website, such as id.example.com, where
-# Pocket ID then sits at oidc.id.example.com. Either way DOMAIN itself serves no
-# website, because Goldfinger answers every request to it.
+# DOMAIN is a dedicated identity domain such as example.id, or a subdomain such
+# as id.example.com, where Pocket ID then sits at oidc.id.example.com. It serves
+# no website either way, because Goldfinger answers every request to it.
 #
-# This is an example, not a production deployment. Image tags are `latest` so a
-# first try needs no version lookup; pin them before relying on this (see the
-# README). Setup steps are in the README.
+# Image tags are `latest` for a quick first try; pin them before relying on
+# this. Setup steps are in the README.
 
-name: goldfinger
+name: tailscale-oidc-stack
 
 services:
   traefik:
@@ -24,8 +22,7 @@ services:
       - --providers.docker.exposedbydefault=false
       - --entryPoints.web.address=:80
       - --entryPoints.websecure.address=:443
-      # Redirect all plain HTTP to HTTPS. The HTTP-01 challenge is answered
-      # before the redirect, so certificates still issue.
+      # Redirect HTTP to HTTPS. The HTTP-01 challenge is answered first.
       - --entryPoints.web.http.redirections.entryPoint.to=websecure
       - --entryPoints.web.http.redirections.entryPoint.scheme=https
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?set ACME_EMAIL in .env}
@@ -50,13 +47,13 @@ services:
     image: ghcr.io/pocket-id/pocket-id:latest
     restart: unless-stopped
     environment:
-      # The address Pocket ID is opened at. Goldfinger serves this same value
-      # as the issuer, and Tailscale needs the two to match exactly.
+      # Goldfinger serves this same value as the issuer, and Tailscale needs the
+      # two to match exactly.
       APP_URL: https://oidc.${DOMAIN:?set DOMAIN in .env}
-      # Trust forwarded client addresses from Traefik only. This takes an IP or
-      # CIDR range, not true/false, so the network below has a fixed subnet.
+      # Trust forwarded client addresses from Traefik only. Takes an IP or CIDR
+      # range, not true/false, hence the fixed subnet below.
       TRUST_PROXY: 172.28.0.0/24
-      # At least 16 bytes. The key is read from the secret file at the bottom.
+      # At least 16 bytes, read from the secret file below.
       ENCRYPTION_KEY_FILE: /run/secrets/pocket_id_encryption_key
       ANALYTICS_DISABLED: "true"
     secrets:
@@ -100,7 +97,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "/ko-app/goldfinger", "--healthcheck"]
+      test: ["CMD", "goldfinger", "--healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

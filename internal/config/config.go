@@ -219,20 +219,18 @@ func parseLevel(raw string) (slog.Level, error) {
 	return 0, settingError(flagLogLevel, "must be debug, info, warn or error, got %q", raw)
 }
 
-// parseIssuer validates the issuer URL and returns it unchanged, with its
-// lower-cased host name. The URL is kept verbatim because Tailscale compares
-// it exactly with the issuer in the identity provider's discovery document.
-//
-// Error messages never echo the URL: it may carry credentials, which must not
-// reach logs or the public WebFinger response.
+// parseIssuer validates the issuer URL and returns it verbatim with its
+// lower-cased host, because Tailscale compares it exactly with the issuer in
+// the identity provider's discovery document. Errors never echo the URL, which
+// may carry credentials.
 func parseIssuer(raw string) (issuer, host string, err error) {
 	if raw == "" {
 		return "", "", settingError(flagIssuerURL, "is required")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		// Never include the parser's error: it can quote part of the URL,
-		// such as a password read as a port.
+		// Omit the parser's error: it can quote part of the URL, such as a
+		// password read as a port.
 		return "", "", settingError(flagIssuerURL, "is not a valid URL")
 	}
 	if u.User != nil {
@@ -264,9 +262,8 @@ func parseEmail(raw string) (email, domain string, err error) {
 	return raw, strings.ToLower(raw[at+1:]), nil
 }
 
-// domainMatches reports whether host equals domain or is a subdomain of it.
-// The standard library has no public-suffix list, so this is a plain
-// label-boundary suffix test.
+// domainMatches reports whether host equals domain or is a subdomain of it,
+// compared on label boundaries (the standard library has no public-suffix list).
 func domainMatches(host, domain string) bool {
 	return host == domain || strings.HasSuffix(host, "."+domain)
 }
