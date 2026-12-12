@@ -6,7 +6,7 @@
   "priority": null,
   "spec": "gh-34-tidy-the-repo-for-general-use",
   "spec_path": ".flow/tasks/gh-34-tidy-the-repo-for-general-use.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Tidy the repo for general use",
   "updated_at": "2026-12-12T02:09:18.405130Z"
 }
