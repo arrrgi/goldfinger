@@ -12,7 +12,7 @@ zizmor = "1.33.1"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
 # @yarnpkg/libzip 3.2.2 was published by hand, without the provenance that 3.2.0
 # and 3.2.1 carry, so mise's trust policy blocks it. This one version is excluded.
-"npm:renovate" = { version = "44.263.6", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
+"npm:renovate" = { version = "44.264.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 
 [env]
 HK_MISE = 1
