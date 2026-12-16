@@ -7,7 +7,7 @@ jactionlint = "2.7.1"
 ko = "0.19.1"
 node = "24.22.3"
 pkl = "0.33.1"
-rumdl = "0.3.4"
+rumdl = "0.4.2"
 zizmor = "1.33.1"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # @yarnpkg/libzip 3.2.2 was published by hand, without the provenance that 3.2.0
