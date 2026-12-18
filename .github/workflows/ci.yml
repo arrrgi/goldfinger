@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       # The token enables zizmor's online audits.
       - name: Run every lint check
@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Build every package
         run: mise run build
@@ -105,7 +105,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned tools
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Scan for known vulnerabilities and write SARIF
         run: mise run vuln-sarif
