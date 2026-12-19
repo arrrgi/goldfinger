@@ -9,7 +9,7 @@
   "priority": null,
   "spec": "gh-59-move-linting-to-arbitre-and-tidy-the-ci",
   "spec_path": ".flow/tasks/gh-59-move-linting-to-arbitre-and-tidy-the-ci.1.md",
-  "status": "todo",
+  "status": "done",
   "title": "Implement Move linting to arbitre and tidy the CI tooling",
   "updated_at": "2026-12-19T23:15:26.394627Z"
 }
