@@ -24,13 +24,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # The mise tool cache is on (mise-action's default, set so the choice shows).
+      # It is keyed on mise.toml: over 14 recent runs a hit installed the tools in
+      # about 9s against about 35s on a miss. A pull request that changes
+      # mise.toml misses, and jobs that share a key race to save it, so a
+      # "Failed to save" line is harmless.
       - name: Install the pinned tools
+        id: mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: true
 
-      # The token enables zizmor's online audits.
+      # The token and ARBITRE_ONLINE turn on arbitre's online audits.
       - name: Run every lint check
         env:
-          ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
+          ARBITRE_ONLINE: "1"
+          GITHUB_TOKEN: ${{ github.token }}
         run: mise run lint
 
   test:
@@ -47,7 +56,10 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned tools
+        id: mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: true
 
       - name: Build every package
         run: mise run build
@@ -55,13 +67,15 @@ jobs:
       - name: Run the tests with the race detector and write coverage
         run: mise run coverage
 
-      # Runs after a failed test too. OIDC goes first; if Codecov rejects it and
-      # CODECOV_TOKEN exists, the token upload runs instead. Fork pull requests
-      # have no secret and upload tokenless.
+      # Runs after a failed test too, but not when the tool install failed: then
+      # nothing wrote coverage.out, and the later Codecov steps skip with this
+      # one. OIDC goes first; if Codecov rejects it and CODECOV_TOKEN exists, the
+      # token upload runs instead. Fork pull requests have no secret and upload
+      # tokenless.
       - name: Upload coverage to Codecov with OIDC
         id: codecov_oidc
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         continue-on-error: true
         with:
           use_oidc: true
@@ -105,30 +119,36 @@ jobs:
           persist-credentials: false
 
       - name: Install the pinned tools
+        id: mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: true
 
       - name: Scan for known vulnerabilities and write SARIF
         run: mise run vuln-sarif
 
-      # Same token as the lint job.
-      - name: Audit the workflows with zizmor and write SARIF
+      # Same token and online audits as the lint job.
+      - name: Audit the workflows with arbitre and write SARIF
         env:
-          ZIZMOR_GITHUB_TOKEN: ${{ github.token }}
-        run: mise run zizmor-sarif
+          ARBITRE_ONLINE: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run arbitre-sarif
 
+      # The uploads run after a failed scan, but not when the tool install
+      # failed: then no SARIF file exists.
       - name: Upload the govulncheck results to code scanning
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         with:
           sarif_file: govulncheck.sarif
           category: govulncheck
 
-      - name: Upload the zizmor results to code scanning
+      - name: Upload the arbitre results to code scanning
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
         with:
-          sarif_file: zizmor.sarif
-          category: zizmor
+          sarif_file: arbitre.sarif
+          category: arbitre
 
       # The SARIF run above never fails on findings; this one does.
       - name: Fail on known vulnerabilities
@@ -170,7 +190,7 @@ jobs:
       - name: Install ko
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
-          version: v0.19.1
+          version: v0.19.2
 
       - name: Build the image for this platform without tagging or pushing it
         env:

@@ -9,6 +9,18 @@
       "description": "Propose only Go module versions that support the Go version go.mod declares",
       "matchManagers": ["gomod"],
       "constraintsFiltering": "strict"
+    },
+    {
+      "description": "Move hk in mise.toml and the hk package URLs in hk.pkl together, so the config never describes a different hk than the one that runs it",
+      "matchDepNames": ["hk"],
+      "matchManagers": ["mise", "custom.regex"],
+      "groupName": "hk"
+    },
+    {
+      "description": "Move ko in mise.toml and the ko version the setup-ko steps install together",
+      "matchDepNames": ["ko"],
+      "matchManagers": ["mise", "custom.regex"],
+      "groupName": "ko"
     }
   ],
   "customManagers": [
@@ -20,6 +32,42 @@
         "defaultBaseImage:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The hk release named in the hk.pkl package URLs",
+      "managerFilePatterns": ["/^hk\\.pkl$/"],
+      "matchStrings": [
+        "package://github\\.com/jdx/hk/releases/download/v[0-9.]+/hk@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)#/(?<pklModule>[A-Za-z]+\\.pkl)"
+      ],
+      "autoReplaceStringTemplate": "package://github.com/jdx/hk/releases/download/v{{{newValue}}}/hk@{{{newValue}}}#/{{{pklModule}}}",
+      "depNameTemplate": "hk",
+      "packageNameTemplate": "jdx/hk",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The ko version the setup-ko action installs",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "uses:\\s*ko-build/setup-ko@[^\\n]*\\n\\s+with:\\s*\\n\\s+version:\\s*(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "ko",
+      "packageNameTemplate": "ko-build/ko",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "The arbitre pin in mise.toml, which Renovate's mise manager skips while its tool registry does not list arbitre; remove this once the extraction shows arbitre with a datasource",
+      "managerFilePatterns": ["/^mise\\.toml$/"],
+      "matchStrings": [
+        "\\narbitre\\s*=\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "arbitre",
+      "packageNameTemplate": "jdx/arbitre",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }

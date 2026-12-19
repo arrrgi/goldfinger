@@ -69,7 +69,7 @@ jobs:
       - name: Install ko and log in to GHCR
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
-          version: v0.19.1
+          version: v0.19.2
 
       # Only the newest release moves the shared tags, so re-running an older
       # release's publish never rolls back the minor tag or latest.

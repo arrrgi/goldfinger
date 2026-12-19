@@ -1,11 +1,10 @@
-amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Builtins.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtins.pkl"
 
 // golangci-lint covers go_vet, staticcheck, revive, err_check and go_sec, so
 // those builtins are left out. The vulnerability scan and tests run at push
 // through mise tasks, so hooks and CI share one definition of each.
-// jactionlint checks workflow syntax; zizmor audits workflow security. Each
-// reports findings the other misses.
+// arbitre checks workflow syntax and audits workflow security.
 
 local linters = new Mapping<String, Step> {
     ["go_fmt"] = Builtins.go_fmt
@@ -18,8 +17,7 @@ local linters = new Mapping<String, Step> {
     ["rumdl"] = (Builtins.rumdl) {
         exclude = List(".flow/**", "AGENTS.md", "CLAUDE.md", "SPEC.md", "STRATEGY.md", "CHANGELOG.md", "LICENSE.md")
     }
-    ["jactionlint"] = Builtins.jactionlint
-    ["zizmor"] = Builtins.zizmor
+    ["arbitre"] = Builtins.arbitre
     ["renovate"] {
         glob = List(".github/renovate.json")
         check = "mise run renovate-validate"
