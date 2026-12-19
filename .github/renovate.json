@@ -40,7 +40,6 @@
       "matchStrings": [
         "package://github\\.com/jdx/hk/releases/download/v[0-9.]+/hk@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)#/(?<pklModule>[A-Za-z]+\\.pkl)"
       ],
-      "autoReplaceStringTemplate": "package://github.com/jdx/hk/releases/download/v{{{newValue}}}/hk@{{{newValue}}}#/{{{pklModule}}}",
       "depNameTemplate": "hk",
       "packageNameTemplate": "jdx/hk",
       "datasourceTemplate": "github-releases",

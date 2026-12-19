@@ -4,7 +4,10 @@ import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtin
 // golangci-lint covers go_vet, staticcheck, revive, err_check and go_sec, so
 // those builtins are left out. The vulnerability scan and tests run at push
 // through mise tasks, so hooks and CI share one definition of each.
-// arbitre checks workflow syntax and audits workflow security.
+// arbitre checks workflow syntax and audits workflow security. It exits 0 for
+// findings of level warn and info unless told otherwise, so the arbitre step
+// passes --strict-exit to keep every workflow finding failing lint, as zizmor
+// did.
 
 local linters = new Mapping<String, Step> {
     ["go_fmt"] = Builtins.go_fmt
@@ -17,7 +20,11 @@ local linters = new Mapping<String, Step> {
     ["rumdl"] = (Builtins.rumdl) {
         exclude = List(".flow/**", "AGENTS.md", "CLAUDE.md", "SPEC.md", "STRATEGY.md", "CHANGELOG.md", "LICENSE.md")
     }
-    ["arbitre"] = Builtins.arbitre
+    ["arbitre"] = (Builtins.arbitre) {
+        check { command { argv = List("arbitre", "--strict-exit", "--format", "sarif", "{{files}}") } }
+        check_diff { command { argv = List("hk", "util", "sarif-diff", "--", "arbitre", "--strict-exit", "--format", "sarif", "{{files}}") } }
+        fix { command { argv = List("arbitre", "--fix", "{{files}}") } }
+    }
     ["renovate"] {
         glob = List(".github/renovate.json")
         check = "mise run renovate-validate"
