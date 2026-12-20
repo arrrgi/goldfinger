@@ -6,8 +6,7 @@ import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Builtin
 // through mise tasks, so hooks and CI share one definition of each.
 // arbitre checks workflow syntax and audits workflow security. It exits 0 for
 // findings of level warn and info unless told otherwise, so the arbitre step
-// passes --strict-exit to keep every workflow finding failing lint, as zizmor
-// did.
+// passes --strict-exit to keep every workflow finding failing lint.
 
 local linters = new Mapping<String, Step> {
     ["go_fmt"] = Builtins.go_fmt

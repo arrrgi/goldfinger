@@ -2,9 +2,7 @@ name: Publish
 
 # Called by release.yml when release-please created a release. It has no trigger
 # of its own, so a tag or release made by hand starts nothing and each release
-# publishes once. The release pull request already passed the checks. A failed
-# publish job can be re-run from the release run's page.
-
+# publishes once.
 on:
   workflow_call:
     inputs:
@@ -65,7 +63,6 @@ jobs:
           cache: false # a publishing job never restores a cache
 
       # Installs ko, logs in to GHCR with the job token and sets KO_DOCKER_REPO.
-      # Keep this version equal to the ko pin in mise.toml.
       - name: Install ko and log in to GHCR
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
@@ -90,8 +87,7 @@ jobs:
 
       # The run's ref is main, not the tag, so the version comes from the input.
       # From vX.Y.Z the action emits X.Y.Z and X.Y, plus latest for a stable
-      # release. A value that is not a version fails the action, so nothing is
-      # pushed.
+      # release. A value that is not a version fails the action.
       - name: Compute the image tags from the release tag
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0

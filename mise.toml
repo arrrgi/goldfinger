@@ -18,7 +18,7 @@ rumdl = "0.4.2"
 [env]
 HK_MISE = 1
 
-# Register the git hooks when someone enters the repository and after every tool
+# Registers the git hooks when someone enters the repository and after every tool
 # install, so a fresh clone needs no separate setup step.
 [hooks]
 enter = "mise run setup"

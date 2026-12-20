@@ -11,13 +11,13 @@
       "constraintsFiltering": "strict"
     },
     {
-      "description": "Move hk in mise.toml and the hk package URLs in hk.pkl together, so the config never describes a different hk than the one that runs it",
+      "description": "Groups hk version in mise.toml and the hk package URLs in hk.pkl together",
       "matchDepNames": ["hk"],
       "matchManagers": ["mise", "custom.regex"],
       "groupName": "hk"
     },
     {
-      "description": "Move ko in mise.toml and the ko version the setup-ko steps install together",
+      "description": "Groups ko version in mise.toml and the setup-ko GitHub Action together",
       "matchDepNames": ["ko"],
       "matchManagers": ["mise", "custom.regex"],
       "groupName": "ko"
@@ -58,7 +58,7 @@
     },
     {
       "customType": "regex",
-      "description": "The arbitre pin in mise.toml, which Renovate's mise manager skips while its tool registry does not list arbitre; remove this once the extraction shows arbitre with a datasource",
+      "description": "Pins arbitre version in mise.toml until Renovate's mise manager lists arbitre. Remove this once the extraction shows arbitre with a datasource",
       "managerFilePatterns": ["/^mise\\.toml$/"],
       "matchStrings": [
         "\\narbitre\\s*=\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""

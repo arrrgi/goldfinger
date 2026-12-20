@@ -24,11 +24,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # The mise tool cache is on (mise-action's default, set so the choice shows).
-      # It is keyed on mise.toml: over 14 recent runs a hit installed the tools in
-      # about 9s against about 35s on a miss. A pull request that changes
-      # mise.toml misses, and jobs that share a key race to save it, so a
-      # "Failed to save" line is harmless.
       - name: Install the pinned tools
         id: mise
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
@@ -67,11 +62,7 @@ jobs:
       - name: Run the tests with the race detector and write coverage
         run: mise run coverage
 
-      # Runs after a failed test too, but not when the tool install failed: then
-      # nothing wrote coverage.out, and the later Codecov steps skip with this
-      # one. OIDC goes first; if Codecov rejects it and CODECOV_TOKEN exists, the
-      # token upload runs instead. Fork pull requests have no secret and upload
-      # tokenless.
+      # Runs Codecov after failed tests, conditional on mise installation
       - name: Upload coverage to Codecov with OIDC
         id: codecov_oidc
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -127,15 +118,14 @@ jobs:
       - name: Scan for known vulnerabilities and write SARIF
         run: mise run vuln-sarif
 
-      # Same token and online audits as the lint job.
       - name: Audit the workflows with arbitre and write SARIF
         env:
           ARBITRE_ONLINE: "1"
           GITHUB_TOKEN: ${{ github.token }}
         run: mise run arbitre-sarif
 
-      # The uploads run after a failed scan, but not when the tool install
-      # failed: then no SARIF file exists.
+      # Uploads run after a failed scan, never when the tool install
+      # failed as no SARIF file exists.
       - name: Upload the govulncheck results to code scanning
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: ${{ !cancelled() && steps.mise.outcome == 'success' }}
@@ -156,9 +146,7 @@ jobs:
 
   # Builds the release image for one platform without pushing it and scans it
   # with Trivy. Every HIGH or CRITICAL finding fails the job, fixed or not; to
-  # accept one with no fix, add its ID to .trivyignore. A failed vulnerability
-  # database download also fails the job. GitHub appends matrix values to the job
-  # name, so branch protection requires the image-scan job below instead.
+  # accept one with no fix, add its ID to .trivyignore.
   image:
     name: Image scan (${{ matrix.platform }})
     runs-on: ubuntu-latest
@@ -186,7 +174,6 @@ jobs:
           go-version-file: go.mod
           cache: false # release path: never restore a cache
 
-      # Keep this version equal to the ko pin in mise.toml and to publish-image.yml.
       - name: Install ko
         uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
@@ -208,9 +195,7 @@ jobs:
           exit-code: "1"
           cache: false
 
-  # The one name to require on main, so adding or removing a platform never
-  # changes the branch policy. It always runs, because GitHub counts a skipped
-  # required check as passing.
+  # Presents the platform scans as a single CI check in the branch protection policy
   image-scan:
     name: Image scan
     needs: image
