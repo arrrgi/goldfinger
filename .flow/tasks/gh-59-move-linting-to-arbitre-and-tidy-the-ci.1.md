@@ -30,7 +30,7 @@ Evidence for the pull request:
 - R8: not run on Actions (needs a failing install); the conditions are checked by arbitre's step-id validation, which reports nothing.
 
 Follow-ups, not part of this change:
-- First arbitre upload opens its findings as new alerts; delete the open zizmor analyses and alerts in code scanning settings.
+- First arbitre upload opens its findings as new alerts. Zizmor's 129 past analyses stay in code scanning history with no open alerts, and zizmor stops uploading, so nothing needs deleting.
 - Once Renovate's mise registry lists arbitre, remove the arbitre manager in renovate.json.
 - arbitre pedantic findings (`ubuntu-latest`, missing `shell:`) are optional hardening.
 

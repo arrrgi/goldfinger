@@ -41,7 +41,7 @@ The Lint, Test and Security jobs of `ci.yml`, and the Go code job of `vulnerabil
 - Upload steps that run after a failed test or scan, as the Codecov step's comment says they should, must keep doing so. Only the case where the install failed and nothing was produced changes. [paraphrase]
 - arbitre runs offline unless asked, where zizmor goes online whenever it finds a token. Keeping the audits CI runs today means turning arbitre's online checks on in CI. [inferred]
 - arbitre exits 1 on findings even with `--format sarif`, where the zizmor task is told not to fail on findings. The SARIF step must not stop the job before the upload. [inferred]
-- arbitre reports to code scanning under its own tool name and category, so GitHub opens its findings as new alerts and leaves the zizmor ones open. [inferred]
+- arbitre reports to code scanning under its own tool name and category, so GitHub opens its findings as new alerts and keeps the zizmor analyses, which hold no alerts, as history. [inferred]
 - This repo has no `zizmor.yml` and no jactionlint config, baseline or ignore comments, so nothing needs translating. [inferred]
 
 ## Acceptance Criteria
@@ -59,7 +59,7 @@ The Lint, Test and Security jobs of `ci.yml`, and the Go code job of `vulnerabil
 
 - No change to what the application does, to how the container image is built or scanned, or to the release workflow. [inferred]
 - The image scan jobs and the other jobs keep running when a mise install fails in a different job; R8 limits what runs inside the job whose install failed. [inferred]
-- Deleting the zizmor analyses and alerts in GitHub code scanning is the owner's settings step, done after the first arbitre upload. [inferred]
+- The zizmor analyses already in GitHub code scanning stay as history; deleting them is optional and only possible through the API. [inferred]
 
 ## Decision Context
 
