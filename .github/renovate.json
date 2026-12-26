@@ -1,7 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices"],
+  "extends": [
+    "config:best-practices",
+    "schedule:weekly",
+    ":automergeDigest",
+    ":automergePatch"
+  ],
   "semanticCommits": "enabled",
+  "automergeStrategy": "squash",
   "osvVulnerabilityAlerts": true,
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "packageRules": [
@@ -55,18 +61,6 @@
       "depNameTemplate": "ko",
       "packageNameTemplate": "ko-build/ko",
       "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "Pins arbitre version in mise.toml until Renovate's mise manager lists arbitre. Remove this once the extraction shows arbitre with a datasource",
-      "managerFilePatterns": ["/^mise\\.toml$/"],
-      "matchStrings": [
-        "\\narbitre\\s*=\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
-      ],
-      "depNameTemplate": "arbitre",
-      "packageNameTemplate": "jdx/arbitre",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }
