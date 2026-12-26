@@ -44,19 +44,19 @@ Renovate runs as the hosted GitHub app, so nothing in the repository starts it. 
 - **R3:** Renovate's extraction of `mise.toml` with `mise.lock` present reports a locked version for each tool the lockfile covers. Errors: a pinned tool with a lockfile entry but no locked version fails this. [inferred]
 - **R4:** The `arbitre` entry is removed from `customManagers` in `.github/renovate.json`, `mise run renovate-validate` passes, and a Renovate extraction using the repository's config reports arbitre once, from the mise manager, with the `mise.toml` pin as its current value. Errors: arbitre extracted by no manager, or by two, fails this; the hk and ko grouping rules and the other custom managers keep working unchanged. [paraphrase]
 - **R5:** `schedule:weekly` is in the `extends` of `.github/renovate.json`, `mise run renovate-validate` passes, and the resolved Renovate configuration shows a weekly schedule. Errors: no error surface beyond a failing validation. [paraphrase]
-- **R6:** One `packageRules` entry sets `automerge` to true for `digest` and `patch` update types only, and nothing else in the Renovate config enables automerge. Minor, major, pin, pinDigest, replacement and lockfile-maintenance updates remain manual. Errors: a rule that enables automerge for any other update type, manager or package fails this. [paraphrase]
+- **R6:** The `extends` of `.github/renovate.json` include `:automergeDigest` and `:automergePatch`, no `packageRules` entry of its own enables automerge, and the resolved configuration automerges the `digest`, `patch`, `pin` and `lockFileMaintenance` update types only. Minor, major, pinDigest and replacement updates remain manual. Errors: any other update type, manager or package that resolves to automerge fails this. [paraphrase]
 - **R7:** The Renovate config sets squash as the automerge strategy. Errors: no error surface beyond R6, since the repository already allows squash merges. [paraphrase]
 - **R8:** The repository's auto-merge setting is on, shown by `gh api repos/arrrgi/goldfinger --jq .allow_auto_merge` printing `true`. Errors: a refused change is reported with the reason and the setting is left as it was. [paraphrase]
 
 ## Boundaries
 
 - No change to branch protection, rulesets, required checks, or the merge methods the repository allows. [paraphrase]
-- Automerge stays limited to digest and patch updates, with no automerge setting at any wider level, no timezone, no automerge schedule and no pull request or concurrency limits. [paraphrase]
+- Automerge comes only from the `:automergeDigest` and `:automergePatch` presets, with no automerge setting at any wider level, no timezone, no automerge schedule and no pull request or concurrency limits. The stability-days gate is out of scope. [paraphrase]
 - No tool or version in `mise.toml` changes; the lockfile records today's pins. No workflow change unless a CI job cannot pass with the lockfile present. [inferred]
 
 ## Decision Context
 
-The arbitre custom manager came with its own note to remove it once the built-in manager read arbitre, which is what the owner is acting on. Squash is the merge method the owner named, and its commit title is the pull request title, which release-please reads. Automerge is limited to digest and patch because the owner said not to widen it; the five existing required checks stay the only gate. [paraphrase]
+The arbitre custom manager came with its own note to remove it once the built-in manager read arbitre, which is what the owner is acting on. Squash is the merge method the owner named, and its commit title is the pull request title, which release-please reads. Automerge is limited to digest and patch because the owner said not to widen it. The owner then chose the two presets over a hand-written rule to keep the config small, accepting that they also automerge pin and lockFileMaintenance updates and set `separateMinorPatch`. The five existing required checks stay the only gate; the owner descoped a stability-days gate. The `.mise/locks` sidecar directory is committed state, not a cache: mise and Renovate both document committing it with `mise.lock`. [paraphrase]
 
 ## Parked unknowns
 

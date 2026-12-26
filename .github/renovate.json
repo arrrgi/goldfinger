@@ -1,6 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:best-practices", "schedule:weekly"],
+  "extends": [
+    "config:best-practices",
+    "schedule:weekly",
+    ":automergeDigest",
+    ":automergePatch"
+  ],
   "semanticCommits": "enabled",
   "automergeStrategy": "squash",
   "osvVulnerabilityAlerts": true,
@@ -22,11 +27,6 @@
       "matchDepNames": ["ko"],
       "matchManagers": ["mise", "custom.regex"],
       "groupName": "ko"
-    },
-    {
-      "description": "Automerges digest and patch updates only",
-      "matchUpdateTypes": ["digest", "patch"],
-      "automerge": true
     }
   ],
   "customManagers": [
