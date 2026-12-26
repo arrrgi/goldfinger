@@ -28,6 +28,10 @@ local linters = new Mapping<String, Step> {
         glob = List(".github/renovate.json")
         check = "mise run renovate-validate"
     }
+    ["mise_lock"] {
+        glob = List("mise.toml", "mise.lock", ".mise/locks/**")
+        check = "mise run lock-check"
+    }
 }
 
 hooks {
