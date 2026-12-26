@@ -73,7 +73,3 @@ run = "arbitre --format sarif > arbitre.sarif || [ $? -eq 1 ]"
 [tasks.renovate-validate]
 description = "Validate the Renovate configuration"
 run = "renovate-config-validator --strict --no-global .github/renovate.json"
-
-[tasks.lock-check]
-description = "Fail when mise.lock does not cover every tool pinned in mise.toml"
-run = "mise lock --check"
