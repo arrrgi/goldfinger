@@ -1,7 +1,7 @@
 min_version = "2026.12.12"
 
 [tools]
-arbitre = "3.1.0"
+arbitre = "v3.2.0"
 biome = "2.6.7"
 go = "1.27.5"
 golangci-lint = "2.16.0"
