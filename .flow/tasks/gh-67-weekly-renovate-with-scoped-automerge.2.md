@@ -13,9 +13,16 @@ Replace the hand-written digest and patch automerge packageRule in `.github/reno
 
 
 ## Done summary
-TBD
+Replaced the hand-written digest and patch automerge rule with the `:automergeDigest` and `:automergePatch` presets, as the owner chose.
 
+- R6: Renovate's own preset resolver shows automerge for `digest`, `patch`, `pin` and `lockFileMaintenance` only, with no top-level automerge. The presets also set `separateMinorPatch`, which the owner accepted. The squash strategy and weekly schedule are unchanged.
+- `mise run renovate-validate` and `mise run lint` pass, and `mise.lock` is unchanged.
+- Review: skipped (policy: ten-line config swap, verified with the resolver, after the first task's three-reviewer SHIP).
+- Stability days: descoped by the owner. The resolver confirms a 3-day age rule applies to npm only, so the check would be absent on most PRs.
+- `.mise/locks/` stays committed: mise and Renovate docs both say to commit the sidecar with `mise.lock`.
+
+stage: plan-sync - skipped(config: planSync.enabled != true)
 ## Evidence
-- Commits:
-- Tests:
+- Commits: 14d61d7bb62b061546e48fbc2d86153673640d52
+- Tests: mise run renovate-validate, mise run lint
 - PRs:
