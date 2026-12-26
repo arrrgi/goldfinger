@@ -8,7 +8,7 @@
   "priority": null,
   "spec": "gh-67-weekly-renovate-with-scoped-automerge",
   "spec_path": ".flow/tasks/gh-67-weekly-renovate-with-scoped-automerge.2.md",
-  "status": "todo",
+  "status": "done",
   "title": "Use the automerge digest and patch presets",
   "updated_at": "2026-12-26T16:14:49.197621Z"
 }
